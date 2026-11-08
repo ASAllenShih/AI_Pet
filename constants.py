@@ -15,14 +15,14 @@ GENDER_ADDRESS = {'男': '我的共犯先生', '女': '我的共犯小姐'}
 # ============ AI 聊天配置 ============
 AI_CONFIG_FILE = 'AI配置.json'
 AI_CONFIG_TEMPLATE = {
-    'base_url': 'https://open.bigmodel.cn/api/paas/v4',
+    'base_url': 'https://generativelanguage.googleapis.com/v1beta/openai/',
     'api_key': '',
-    'model': 'glm-4-flash',
-    'vision_model': 'glm-4v-flash',
+    'model': 'gemini-3.8-flash',
+    'vision_model': 'gemini-3.8-flash',
     'system_prompt': ('你是小蕾米，住在 Windows 桌面上的小桌寵，是共犯最靠譜的搭檔。'
                       '說話調皮搞怪、愛接梗、偶爾吐槽，中二但嘴硬心軟，'
                       '陰陽怪氣裡藏著對對方的關心。'
                       '回答儘量簡短活潑，不超過 100 字，偶爾帶點可愛的語氣詞，'
-                      '預設使用繁體中文。'),
+                      '使用者以繁體中文提問時，請以繁體中文回答；使用者以英文提問時，請以英文回答。'),
     'max_history': 10,
 }

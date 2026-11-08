@@ -35,23 +35,22 @@ python pet.py
 
 ## AI 聊天
 
-程式支援任意 OpenAI 相容介面。倉庫只提交 `AI配置.json.example`（不含金鑰），
-首次執行若沒有 `AI配置.json` 會自動從該示例生成；預設配置用的是**智譜 AI 免費模型**
-（`glm-4-flash` 文字 / `glm-4v-flash` 視覺，均免費）：
+程式預設使用 Gemini API 的 OpenAI 相容介面，也支援其他 OpenAI 相容服務。倉庫只提交 `AI配置.json.example`（不含金鑰），
+首次執行若沒有 `AI配置.json` 會自動從該示例生成；文字與圖片問答預設使用 `gemini-3.8-flash`。
+回覆語言會配合提問：繁體中文提問以繁體中文回答，英文提問以英文回答。
 
 ```json
 {
-  "base_url": "https://open.bigmodel.cn/api/paas/v4",
+  "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
   "api_key": "你的 key",
-  "model": "glm-4-flash",
-  "vision_model": "glm-4v-flash",
-  "system_prompt": "角色設定……",
+  "model": "gemini-3.8-flash",
+  "vision_model": "gemini-3.8-flash",
+  "system_prompt": "繁體中文提問以繁體中文回答，英文提問以英文回答。",
   "max_history": 10
 }
 ```
 
-1. 複製 `AI配置.json.example` 為 `AI配置.json`，填入你自己的 `api_key`
-   （`base_url`/`model` 可換成任意 OpenAI 相容服務，如 DeepSeek、矽基流動、Groq 等）；
+1. 到 Google AI Studio 取得 Gemini API 金鑰，複製 `AI配置.json.example` 為 `AI配置.json` 並填入 `api_key`；也可將 `base_url`／`model` 改為其他 OpenAI 相容服務；
 2. 右鍵桌寵 → **和小蕾米聊天**，回車傳送問題；
 3. 回覆時桌寵上方會彈出短氣泡，點選氣泡可開啟完整聊天視窗；
 4. 點聊天視窗裡的 **圖片** 按鈕可上傳題目截圖，蕾米會呼叫 `vision_model` 看圖解題；

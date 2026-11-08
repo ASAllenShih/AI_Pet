@@ -408,6 +408,15 @@ check('儲存縮放 1.5', data['scale'] == 1.5)
 check('AI 配置已生成檔案', os.path.exists(os.path.join(p._data_dir, pet.AI_CONFIG_FILE)))
 check('AI 配置包含 api_key 欄位', 'api_key' in p.ai_config)
 check('AI 配置包含 base_url 欄位', 'base_url' in p.ai_config)
+check('預設 API 為 Gemini 相容端點',
+    pet.AI_CONFIG_TEMPLATE['base_url'] ==
+    'https://generativelanguage.googleapis.com/v1beta/openai/')
+check('預設文字與視覺模型為 Gemini Flash',
+    pet.AI_CONFIG_TEMPLATE['model'] == 'gemini-3.8-flash'
+    and pet.AI_CONFIG_TEMPLATE['vision_model'] == 'gemini-3.8-flash')
+check('預設提示詞支援繁體中文與英文',
+    '繁體中文回答' in pet.AI_CONFIG_TEMPLATE['system_prompt']
+    and '英文回答' in pet.AI_CONFIG_TEMPLATE['system_prompt'])
 
 # ============ 使用者性別與稱謂 ============
 _gender_file = os.path.join(p._data_dir, pet.GENDER_FILE)
