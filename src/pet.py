@@ -9,7 +9,7 @@
 
 執行方式：
     pip install PyQt6
-    python pet.py
+    python src/pet.py
 
 互動：
     左鍵拖拽  = 移動位置
@@ -24,11 +24,11 @@ AI 聊天：
     點氣泡可開啟完整聊天視窗。
 
 模組結構：
-    constants.py  常量配置（GIF 列表、AI 配置模板）
-    ai.py         AI 後臺請求執行緒 + 訊息歷史裁剪
-    chat.py       AI 聊天（短氣泡 + 聊天視窗）
-    alarm.py      定時提醒（鬧鐘 + 倒計時）
-    pet.py        桌寵主視窗（本檔案）
+    src/constants.py  常量配置（GIF 列表、AI 配置模板）
+    src/ai.py         AI 後臺請求執行緒 + 訊息歷史裁剪
+    src/chat.py       AI 聊天（短氣泡 + 聊天視窗）
+    src/alarm.py      定時提醒（鬧鐘 + 倒計時）
+    src/pet.py        桌寵主視窗（本檔案）
 """
 import sys
 import os
@@ -116,11 +116,14 @@ class DesktopPet(QLabel):
             self._resource_path = sys._MEIPASS
             self._data_dir = os.path.dirname(sys.executable)
         else:
-            self._resource_path = os.path.dirname(os.path.abspath(__file__))
+            self._resource_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
             self._data_dir = self._resource_path
+        self._asset_path = os.path.join(self._resource_path, 'assets')
+        self._config_dir = os.path.join(self._data_dir, 'config')
+        os.makedirs(self._config_dir, exist_ok=True)
         self._error_log_path = os.path.join(self._data_dir, 'ERROR.TXT')
 
-        icon_path = os.path.join(self._resource_path, 'favicon.ico')
+        icon_path = os.path.join(self._asset_path, 'favicon.ico')
         if os.path.exists(icon_path):
             QApplication.instance().setWindowIcon(QIcon(icon_path))
 
@@ -129,13 +132,13 @@ class DesktopPet(QLabel):
                             | Qt.WindowType.Tool)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
-        self.gif_files = [os.path.join(self._resource_path, 'gif', name) for name in GIF_NAMES]
+        self.gif_files = [os.path.join(self._asset_path, 'gif', name) for name in GIF_NAMES]
         self.current_gif_index = 0
-        self.config_file = os.path.join(self._data_dir, '座標配置.json')
+        self.config_file = os.path.join(self._config_dir, '座標配置.json')
         self.offsets = self.load_offsets()
-        self.settings_file = os.path.join(self._data_dir, '設定.json')
+        self.settings_file = os.path.join(self._config_dir, '設定.json')
         self.load_settings()
-        self.gender_file = os.path.join(self._data_dir, GENDER_FILE)
+        self.gender_file = os.path.join(self._config_dir, GENDER_FILE)
         self.gender = self._load_gender()
         self.scale_factor = 1.0
         self.original_size = None
@@ -212,7 +215,7 @@ class DesktopPet(QLabel):
 
     def show_input_illustration(self):
         """每 50 次輸入播放繪圖動作並從 pics 隨機顯示一張插圖。"""
-        pics_dir = os.path.join(self._resource_path, 'pics')
+        pics_dir = os.path.join(self._asset_path, 'pics')
         image_paths = glob.glob(os.path.join(pics_dir, '*.png'))
         if not image_paths:
             return
@@ -402,7 +405,7 @@ class DesktopPet(QLabel):
 
     def load_ai_config(self):
         """載入 AI 配置，缺失時優先用 AI配置.json.example 生成，否則用內建模板"""
-        path = os.path.join(self._data_dir, AI_CONFIG_FILE)
+        path = os.path.join(self._config_dir, AI_CONFIG_FILE)
         cfg = dict(AI_CONFIG_TEMPLATE)
         if os.path.exists(path):
             try:
@@ -426,7 +429,8 @@ class DesktopPet(QLabel):
                     pass
 
         if not os.path.exists(path):
-            for base in (self._data_dir, self._resource_path):
+            for base in (self._config_dir,
+                         os.path.join(self._resource_path, 'config')):
                 example = os.path.join(base, AI_CONFIG_FILE + '.example')
                 if os.path.exists(example):
                     try:

@@ -12,7 +12,7 @@
 
 ```bash
 pip install -r requirements.txt
-python pet.py
+python src/pet.py
 ```
 
 依賴：`PyQt6`（介面）、`pynput`（僅計算鍵盤與滑鼠按下次數，不記錄輸入內容）。
@@ -69,29 +69,28 @@ python pet.py
 ## 目錄結構
 
 ```
-pet.py              桌寵主視窗（DesktopPet），入口檔案
-constants.py        常量配置（GIF 列表、性別稱謂、AI 模板）
-ai.py               AI 後臺請求執行緒（AIWorker）+ 訊息歷史裁剪
-chat.py             AI 聊天（短氣泡 SpeechBubble + 聊天視窗 AIChatWindow）
-alarm.py            定時提醒（鬧鐘 + 倒計時）
-test_logic.py       離線邏輯測試（mock Qt 跑通，無需顯示器）
-gif/                7 個狀態 GIF（待機/得意/思考/拿筆待機/期待/連續繪製/間歇繪製）
-favicon.ico         程式圖示
+src/                桌寵程式模組與入口 src/pet.py
+tests/              離線邏輯測試（mock Qt，無需顯示器）
+assets/gif/         7 個狀態 GIF（待機/得意/思考/拿筆待機/期待/連續繪製/間歇繪製）
+assets/pics/        輸入計數達標時顯示的插圖
+assets/favicon.ico  程式圖示
 AI配置.json.example  AI 配置模板（無金鑰，首次執行會複製成 AI配置.json）
 座標配置.json        每個 GIF 的繪製偏移（缺失時使用預設值 0）
 設定.json           記憶上次位置/大小（退出時自動生成）
 使用者.json         記憶你的性別（首次啟動選擇後生成）
-docs/               專案文件
+docs/               README、功能清單與打包說明
 ```
 
-功能清單見 [docs/功能清單.md](docs/功能清單.md)，分享與打包注意事項見 [打包.txt](打包.txt)。
+功能清單見 [功能清單.md](功能清單.md)，分享與打包注意事項見 [打包.txt](打包.txt)。
 
 ## 打包成 exe
 
 ```bash
 pip install pyinstaller
-pyinstaller --onefile --windowed --name "小蕾米AI助理" --icon favicon.ico --add-data "gif;gif" --add-data "pics;pics" --add-data "favicon.ico;." --add-data "AI配置.json.example;." pet.py
+pyinstaller --onefile --windowed --name "小蕾米AI助理" --icon assets/favicon.ico --add-data "assets;assets" --add-data "AI配置.json.example;." src/pet.py
 ```
+
+請在專案根目錄執行打包命令。
 
 輸出在 `dist/小蕾米AI助理.exe`。發佈時將 `座標配置.json` 放在 exe 同目錄；
 使用者首次啟動後會在該目錄建立 `AI配置.json`，再填入自己的 API key。
@@ -102,6 +101,6 @@ pyinstaller --onefile --windowed --name "小蕾米AI助理" --icon favicon.ico -
 
 ## 改造為其他角色
 
-1. 把角色素材按同樣命名替換到 `gif/`（`待機.gif` 必須存在，作為預設狀態）；
+1. 把角色素材按同樣命名替換到 `assets/gif/`（`待機.gif` 必須存在，作為預設狀態）；
 2. 準備待機、表情及想提供為雙擊動作的 GIF；
 3. 修改 `GIF_NAMES` 適配新角色的動作。

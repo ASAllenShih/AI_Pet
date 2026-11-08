@@ -1,19 +1,17 @@
 小蕾米桌寵：分享與打包清單
 ============================
 
-專案根目錄是包含 pet.py、README.md 與 .git 的資料夾。本專案目前位於工作區的「-」資料夾；工作區外層不是乾淨的發佈目錄。
+專案根目錄是包含 src/、assets/、requirements.txt 與 .git 的資料夾。本專案目前位於工作區的「-」資料夾；工作區外層不是乾淨的發佈目錄。
 
 一、分享原始碼
 
 建議只打包 Git 專案中的程式與必要資源：
-- ai.py、alarm.py、chat.py、constants.py、pet.py
-- requirements.txt、README.md、test_logic.py、打包.txt
-- AI配置.json.example、座標配置.json、favicon.ico
-- gif/、pics/、docs/
+- src/、tests/、assets/、docs/
+- requirements.txt、AI配置.json.example、座標配置.json
 
 原始碼包請附 requirements.txt 與必要資源，收件者依下方「收件者操作方式」建立自己的 Python 環境。啟動蕾米.bat 使用上一層的 .venv，屬於本機啟動捷徑，不保證適用於收件者；一般分享可不附。
 
-若要分享 GIF 或插圖素材，先確認你有權利再散布。程式需要 gif/ 與 pics/ 才能完整顯示動作與插圖。
+若要分享 GIF 或插圖素材，先確認你有權利再散布。程式需要 assets/gif/ 與 assets/pics/ 才能完整顯示動作與插圖。
 
 二、絕不可外傳
 
@@ -36,14 +34,14 @@ AI配置.json.example 是空白範本，可以分享。收件者應自行複製�
 
 1. 從專案根目錄建立壓縮檔，不要壓縮整個工作區。
 2. 確認壓縮檔內沒有 AI配置.json、使用者資料、鬧鐘資料、日誌、.venv/ 或 __pycache__/。
-3. 原始碼版本確認有 gif/、pics/、AI配置.json.example 及座標配置.json。
+3. 原始碼版本確認有 src/、assets/gif/、assets/pics/、AI配置.json.example 及座標配置.json。
 4. exe 發佈依 README 建置；將座標配置.json 放在 exe 同目錄，且不要附上自己的 API 金鑰。
 
 五、收件者操作方式
 
 A. 收到原始碼壓縮檔（Windows）
 
-1. 將壓縮檔解壓縮到一般資料夾，確認 pet.py、requirements.txt、gif/、pics/ 與座標配置.json 都在同一個專案根目錄結構中。
+1. 將壓縮檔解壓縮到一般資料夾，確認 src/pet.py、requirements.txt、assets/gif/、assets/pics/ 與座標配置.json 都在專案結構中。
 2. 安裝 64 位元 Python 3.13，安裝時啟用 Python Launcher（py）。不需要使用你的 .venv。
 3. 在專案根目錄開啟 PowerShell，建立專屬虛擬環境並安裝套件：
 
@@ -52,7 +50,7 @@ A. 收到原始碼壓縮檔（Windows）
 
 4. 啟動桌寵：
 
-	.\.venv\Scripts\python.exe pet.py
+	.\.venv\Scripts\python.exe src\pet.py
 
 5. 第一次啟動會建立個人設定檔並詢問稱謂性別。若只使用桌寵功能，不必設定 AI 金鑰。
 6. 要使用 AI 聊天時，複製 AI配置.json.example 為 AI配置.json，將自己的 Gemini API 金鑰填入 api_key，再重新啟動程式。金鑰只留在自己的電腦，不要回傳給分享者。

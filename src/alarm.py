@@ -57,7 +57,7 @@ class AlarmManager(QObject):
         super().__init__(parent)
         self._pet = pet
         self._sound_enabled = True
-        self.file = os.path.join(pet._data_dir, '鬧鐘配置.json')
+        self.file = os.path.join(pet._config_dir, '鬧鐘配置.json')
         self.alarms = self.load()
         self._popups = []
         self._tick_timer = QTimer(self)

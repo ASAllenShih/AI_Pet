@@ -7,6 +7,9 @@ import os
 import time
 import tempfile
 
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(_PROJECT_ROOT, 'src'))
+
 # ---------- 構造假的 PyQt5 模組 ----------
 class Signal:
     def __init__(self): self.slots = []
@@ -385,7 +388,7 @@ def check(name, cond):
     if not cond: ok = False
 
 # 清掉上次執行遺留的設定，保證"預設縮放=1.0"等斷言確定性
-_settings_path = os.path.join(os.path.dirname(os.path.abspath(pet.__file__)), '設定.json')
+_settings_path = os.path.join(_PROJECT_ROOT, 'config', '設定.json')
 if os.path.exists(_settings_path):
     os.remove(_settings_path)
 
@@ -413,7 +416,7 @@ check('儲存位置 y=666', data['y'] == 666)
 check('儲存縮放 1.5', data['scale'] == 1.5)
 
 # AI 聊天
-check('AI 配置已生成檔案', os.path.exists(os.path.join(p._data_dir, pet.AI_CONFIG_FILE)))
+check('AI 配置已生成檔案', os.path.exists(os.path.join(p._config_dir, pet.AI_CONFIG_FILE)))
 check('AI 配置包含 api_key 欄位', 'api_key' in p.ai_config)
 check('AI 配置包含 base_url 欄位', 'base_url' in p.ai_config)
 check('預設 API 為 Gemini 原生端點',
@@ -443,12 +446,14 @@ check('第 50 次實際輸入觸發插圖',
 del p.show_input_illustration
 
 with tempfile.TemporaryDirectory() as temp_dir:
-    _pics_dir = os.path.join(temp_dir, 'pics')
-    os.mkdir(_pics_dir)
+    _pics_dir = os.path.join(temp_dir, 'assets', 'pics')
+    os.makedirs(_pics_dir)
     open(os.path.join(_pics_dir, 'sample.png'), 'wb').close()
     _saved_resource_path = p._resource_path
+    _saved_asset_path = p._asset_path
     try:
         p._resource_path = temp_dir
+        p._asset_path = os.path.join(temp_dir, 'assets')
         p.switch_to_gif(0)
         p.show_input_illustration()
         check('產生插圖時切換到連續繪製 GIF',
@@ -458,6 +463,7 @@ with tempfile.TemporaryDirectory() as temp_dir:
         check('繪圖 GIF 播放後恢復原本動作', p.current_gif_index == 0)
     finally:
         p._resource_path = _saved_resource_path
+        p._asset_path = _saved_asset_path
         p._input_illustration_timer.stop()
         if p._input_reward_popup is not None:
             p._input_reward_popup.close()
@@ -482,9 +488,11 @@ with tempfile.TemporaryDirectory() as temp_dir:
         json.dump({'api_key': 'test-key', 'model': 'test-model'}, f)
     saved_data_dir = p._data_dir
     saved_resource_path = p._resource_path
+    saved_config_dir = p._config_dir
     try:
         p._data_dir = nested_source_dir
         p._resource_path = nested_source_dir
+        p._config_dir = os.path.join(nested_source_dir, 'config')
         fallback_config = p.load_ai_config()
         check('原始碼啟動可讀取上一層 API 設定',
               fallback_config.get('api_key') == 'test-key'
@@ -492,6 +500,7 @@ with tempfile.TemporaryDirectory() as temp_dir:
     finally:
         p._data_dir = saved_data_dir
         p._resource_path = saved_resource_path
+        p._config_dir = saved_config_dir
 
     with tempfile.TemporaryDirectory() as temp_dir:
         error_log_path = os.path.join(temp_dir, 'ERROR.TXT')
@@ -554,7 +563,7 @@ check('Gemini 請求逾時採用正常專案設定', _timeout == 60)
 check('Gemini 回覆解析成功', _reply == [('Gemini 回覆', '')])
 
 # ============ 使用者性別與稱謂 ============
-_gender_file = os.path.join(p._data_dir, pet.GENDER_FILE)
+_gender_file = os.path.join(p._config_dir, pet.GENDER_FILE)
 _gender_backup = None
 if os.path.exists(_gender_file):
     _gender_backup = open(_gender_file, encoding='utf-8').read()
@@ -594,15 +603,18 @@ bubble.close()
 _ai_backup = dict(p.ai_config)
 _saved_data_dir = p._data_dir
 _saved_resource_path = p._resource_path
+_saved_config_dir = p._config_dir
 with tempfile.TemporaryDirectory() as _config_dir:
     try:
         p._data_dir = _config_dir
         p._resource_path = _config_dir
+        p._config_dir = _config_dir
         p.open_chat()
         check('未配置 key 時不開啟聊天視窗', p.chat_window is None)
     finally:
         p._data_dir = _saved_data_dir
         p._resource_path = _saved_resource_path
+        p._config_dir = _saved_config_dir
         p.ai_config = _ai_backup
 
 # 圖片題解答
