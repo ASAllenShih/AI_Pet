@@ -61,6 +61,7 @@ class DesktopPet(QLabel):
         else:
             self._resource_path = os.path.dirname(os.path.abspath(__file__))
             self._data_dir = self._resource_path
+        self._error_log_path = os.path.join(self._data_dir, 'ERROR.TXT')
 
         icon_path = os.path.join(self._resource_path, 'favicon.ico')
         if os.path.exists(icon_path):
@@ -254,6 +255,27 @@ class DesktopPet(QLabel):
         """載入 AI 配置，缺失時優先用 AI配置.json.example 生成，否則用內建模板"""
         path = os.path.join(self._data_dir, AI_CONFIG_FILE)
         cfg = dict(AI_CONFIG_TEMPLATE)
+        if os.path.exists(path):
+            try:
+                with open(path, 'r', encoding='utf-8') as f:
+                    cfg.update(json.load(f))
+            except Exception:
+                pass
+        if cfg.get('api_key'):
+            return cfg
+
+        if not getattr(sys, 'frozen', False):
+            parent_config = os.path.join(os.path.dirname(self._resource_path), AI_CONFIG_FILE)
+            if os.path.abspath(parent_config) != os.path.abspath(path):
+                try:
+                    with open(parent_config, 'r', encoding='utf-8') as f:
+                        parent_cfg = dict(AI_CONFIG_TEMPLATE)
+                        parent_cfg.update(json.load(f))
+                    if parent_cfg.get('api_key'):
+                        return parent_cfg
+                except (OSError, ValueError):
+                    pass
+
         if not os.path.exists(path):
             for base in (self._data_dir, self._resource_path):
                 example = os.path.join(base, AI_CONFIG_FILE + '.example')
@@ -271,12 +293,6 @@ class DesktopPet(QLabel):
             except Exception:
                 pass
             return cfg
-        try:
-            with open(path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-            cfg.update(data)
-        except Exception:
-            pass
         return cfg
 
     def _load_gender(self):

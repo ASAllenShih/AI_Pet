@@ -5,6 +5,7 @@ import types
 import json
 import os
 import time
+import tempfile
 
 # ---------- 構造假的 PyQt5 模組 ----------
 class Signal:
@@ -408,15 +409,94 @@ check('儲存縮放 1.5', data['scale'] == 1.5)
 check('AI 配置已生成檔案', os.path.exists(os.path.join(p._data_dir, pet.AI_CONFIG_FILE)))
 check('AI 配置包含 api_key 欄位', 'api_key' in p.ai_config)
 check('AI 配置包含 base_url 欄位', 'base_url' in p.ai_config)
-check('預設 API 為 Gemini 相容端點',
+check('預設 API 為 Gemini 原生端點',
     pet.AI_CONFIG_TEMPLATE['base_url'] ==
-    'https://generativelanguage.googleapis.com/v1beta/openai/')
-check('預設文字與視覺模型為 Gemini Flash',
-    pet.AI_CONFIG_TEMPLATE['model'] == 'gemini-3.8-flash'
-    and pet.AI_CONFIG_TEMPLATE['vision_model'] == 'gemini-3.8-flash')
+    'https://generativelanguage.googleapis.com/v1beta')
+check('預設文字與視覺模型為 Gemini 3.5 Flash',
+    pet.AI_CONFIG_TEMPLATE['model'] == 'gemini-3.5-flash'
+    and pet.AI_CONFIG_TEMPLATE['vision_model'] == 'gemini-3.5-flash')
 check('預設提示詞支援繁體中文與英文',
     '繁體中文回答' in pet.AI_CONFIG_TEMPLATE['system_prompt']
     and '英文回答' in pet.AI_CONFIG_TEMPLATE['system_prompt'])
+
+with tempfile.TemporaryDirectory() as temp_dir:
+    parent_config_path = os.path.join(temp_dir, pet.AI_CONFIG_FILE)
+    nested_source_dir = os.path.join(temp_dir, '-')
+    os.mkdir(nested_source_dir)
+    with open(parent_config_path, 'w', encoding='utf-8') as f:
+        json.dump({'api_key': 'test-key', 'model': 'test-model'}, f)
+    saved_data_dir = p._data_dir
+    saved_resource_path = p._resource_path
+    try:
+        p._data_dir = nested_source_dir
+        p._resource_path = nested_source_dir
+        fallback_config = p.load_ai_config()
+        check('原始碼啟動可讀取上一層 API 設定',
+              fallback_config.get('api_key') == 'test-key'
+              and fallback_config.get('model') == 'test-model')
+    finally:
+        p._data_dir = saved_data_dir
+        p._resource_path = saved_resource_path
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+        error_log_path = os.path.join(temp_dir, 'ERROR.TXT')
+        worker = pet.AIWorker('https://api.example.test/v1', 'dummy-test-key',
+                              'test-model', [], log_path=error_log_path)
+        worker._write_error_log(RuntimeError('request failed: dummy-test-key'))
+        error_log = open(error_log_path, encoding='utf-8').read()
+        check('AI 錯誤記錄包含模型與端點',
+              'test-model' in error_log
+              and 'https://api.example.test/v1' in error_log)
+        check('AI 錯誤記錄會遮蔽 API 金鑰',
+              'dummy-test-key' not in error_log and '[REDACTED]' in error_log)
+
+import ai as ai_module
+
+_original_urlopen = ai_module.urllib.request.urlopen
+_captured_requests = []
+
+class _FakeResponse:
+    def __enter__(self): return self
+    def __exit__(self, *args): pass
+    def read(self):
+        return json.dumps({'candidates': [{'content': {'parts': [{'text': 'Gemini 回覆'}]}}]}).encode()
+
+def _fake_urlopen(request, timeout):
+    _captured_requests.append((request, timeout))
+    return _FakeResponse()
+
+ai_module.urllib.request.urlopen = _fake_urlopen
+try:
+    _worker = pet.AIWorker(
+        'https://generativelanguage.googleapis.com/v1beta', 'dummy-key',
+        'gemini-3.5-flash', [
+            {'role': 'system', 'content': '使用繁體中文回答'},
+            {'role': 'user', 'content': '你好'},
+            {'role': 'assistant', 'content': '你好呀'},
+            {'role': 'user', 'content': [
+                {'type': 'image_url', 'image_url': {
+                    'url': 'data:image/png;base64,aW1hZ2U='}},
+                {'type': 'text', 'text': '圖片裡有什麼？'},
+            ]},
+        ], log_path=os.path.join(tempfile.gettempdir(), 'unused-error-test.txt'))
+    _reply = []
+    _worker.finished.connect(lambda text, error: _reply.append((text, error)))
+    _worker.run()
+finally:
+    ai_module.urllib.request.urlopen = _original_urlopen
+
+_request, _timeout = _captured_requests[0]
+_payload = json.loads(_request.data.decode('utf-8'))
+check('Gemini 使用 generateContent 原生端點',
+      '/models/gemini-3.5-flash:generateContent?key=dummy-key' in _request.full_url)
+check('Gemini 請求轉換 system 與 assistant 角色',
+      _payload['systemInstruction']['parts'][0]['text'] == '使用繁體中文回答'
+      and _payload['contents'][1]['role'] == 'model')
+check('Gemini 請求轉換 base64 圖片格式',
+      _payload['contents'][2]['parts'][0]['inlineData']['mimeType'] == 'image/png'
+      and _payload['contents'][2]['parts'][0]['inlineData']['data'] == 'aW1hZ2U=')
+check('Gemini 請求逾時採用正常專案設定', _timeout == 60)
+check('Gemini 回覆解析成功', _reply == [('Gemini 回覆', '')])
 
 # ============ 使用者性別與稱謂 ============
 _gender_file = os.path.join(p._data_dir, pet.GENDER_FILE)
@@ -455,15 +535,20 @@ bubble = pet.SpeechBubble('測試氣泡', pet.QPoint(0, 0), on_click=lambda: Non
 check('氣泡已建立並顯示', bubble.isVisible() if hasattr(bubble, 'isVisible') else True)
 bubble.close()
 
-# open_chat 無 key 時不應建立視窗（臨時清空檔案中的 key，測完恢復）
-_ai_file = os.path.join(p._data_dir, pet.AI_CONFIG_FILE)
-_ai_backup = json.load(open(_ai_file, encoding='utf-8'))
-json.dump(dict(_ai_backup, api_key=''), open(_ai_file, 'w', encoding='utf-8'),
-          ensure_ascii=False, indent=2)
-p.open_chat()
-check('未配置 key 時不開啟聊天視窗', p.chat_window is None)
-json.dump(_ai_backup, open(_ai_file, 'w', encoding='utf-8'),
-          ensure_ascii=False, indent=2)
+# open_chat 無 key 時不應建立視窗，使用隔離目錄避免讀取真實 API 設定
+_ai_backup = dict(p.ai_config)
+_saved_data_dir = p._data_dir
+_saved_resource_path = p._resource_path
+with tempfile.TemporaryDirectory() as _config_dir:
+    try:
+        p._data_dir = _config_dir
+        p._resource_path = _config_dir
+        p.open_chat()
+        check('未配置 key 時不開啟聊天視窗', p.chat_window is None)
+    finally:
+        p._data_dir = _saved_data_dir
+        p._resource_path = _saved_resource_path
+        p.ai_config = _ai_backup
 
 # 圖片題解答
 _tmp_img = os.path.join(os.path.dirname(os.path.abspath(pet.__file__)), '_tmp_test.jpg')

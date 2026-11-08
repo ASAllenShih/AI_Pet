@@ -206,7 +206,8 @@ class AIChatWindow(QWidget):
         self._worker = AIWorker(self._config.get('base_url', ''),
                                 self._config.get('api_key', ''),
                                 model,
-                                list(self._history), self)
+                                list(self._history), self,
+                                self._pet._error_log_path)
         self._worker.finished.connect(self._on_reply)
         self._pet.set_thinking(True)
         self._worker.start()
@@ -217,7 +218,8 @@ class AIChatWindow(QWidget):
         self._input.setEnabled(True)
         self._pet.set_thinking(False)
         if error:
-            self._add_message('assistant', '[出錯了] ' + error)
+            self._add_message('assistant', '[出錯了] {}\n詳細錯誤已寫入：{}'.format(
+                error, self._pet._error_log_path))
             self._pet.show_bubble('唔，剛才出錯了…')
             return
         self._history.append({'role': 'assistant', 'content': text})

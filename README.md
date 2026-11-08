@@ -35,22 +35,22 @@ python pet.py
 
 ## AI 聊天
 
-程式預設使用 Gemini API 的 OpenAI 相容介面，也支援其他 OpenAI 相容服務。倉庫只提交 `AI配置.json.example`（不含金鑰），
-首次執行若沒有 `AI配置.json` 會自動從該示例生成；文字與圖片問答預設使用 `gemini-3.8-flash`。
+程式使用 Gemini 原生 `generateContent` API。倉庫只提交 `AI配置.json.example`（不含金鑰），
+首次執行若沒有 `AI配置.json` 會自動從該示例生成；文字與圖片問答預設使用 `gemini-3.5-flash`。
 回覆語言會配合提問：繁體中文提問以繁體中文回答，英文提問以英文回答。
 
 ```json
 {
-  "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+  "base_url": "https://generativelanguage.googleapis.com/v1beta",
   "api_key": "你的 key",
-  "model": "gemini-3.8-flash",
-  "vision_model": "gemini-3.8-flash",
+  "model": "gemini-3.5-flash",
+  "vision_model": "gemini-3.5-flash",
   "system_prompt": "繁體中文提問以繁體中文回答，英文提問以英文回答。",
   "max_history": 10
 }
 ```
 
-1. 到 Google AI Studio 取得 Gemini API 金鑰，複製 `AI配置.json.example` 為 `AI配置.json` 並填入 `api_key`；也可將 `base_url`／`model` 改為其他 OpenAI 相容服務；
+1. 到 Google AI Studio 取得 Gemini API 金鑰，複製 `AI配置.json.example` 為 `AI配置.json` 並填入 `api_key`；
 2. 右鍵桌寵 → **和小蕾米聊天**，回車傳送問題；
 3. 回覆時桌寵上方會彈出短氣泡，點選氣泡可開啟完整聊天視窗；
 4. 點聊天視窗裡的 **圖片** 按鈕可上傳題目截圖，蕾米會呼叫 `vision_model` 看圖解題；
