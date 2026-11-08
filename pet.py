@@ -34,13 +34,14 @@ import sys
 import os
 import random
 import json
+import glob
 import time
 import traceback
 import threading
 if sys.platform.startswith('win'):
     import winreg
 from PyQt6.QtWidgets import QApplication, QLabel, QMenu, QMessageBox
-from PyQt6.QtCore import Qt, QTimer, QPoint
+from PyQt6.QtCore import Qt, QTimer, QPoint, QObject, pyqtSignal
 from PyQt6.QtGui import QPixmap, QMovie, QPainter, QIcon, QAction, QActionGroup
 
 from constants import (GIF_NAMES, CLICK_REACTION_OPTIONS, AI_CONFIG_FILE, AI_CONFIG_TEMPLATE,
@@ -48,6 +49,62 @@ from constants import (GIF_NAMES, CLICK_REACTION_OPTIONS, AI_CONFIG_FILE, AI_CON
 from ai import AIWorker, trim_history
 from chat import SpeechBubble, AIChatWindow
 from alarm import AlarmPopup, AlarmManager, AlarmWindow
+
+
+INPUTS_PER_ILLUSTRATION = 500
+
+
+def advance_input_count(count, threshold=INPUTS_PER_ILLUSTRATION):
+    """增加一次匿名輸入事件，達到門檻時重設本輪計數。"""
+    count += 1
+    if count >= threshold:
+        return 0, True
+    return count, False
+
+
+class InputEventBridge(QObject):
+    input_detected = pyqtSignal()
+
+
+class InputMonitor:
+    """只計算鍵盤與滑鼠按下事件，不讀取或保存事件內容。"""
+
+    def __init__(self, event_bridge):
+        self._event_bridge = event_bridge
+        self._keyboard_listener = None
+        self._mouse_listener = None
+
+    def start(self):
+        if self._keyboard_listener is not None or self._mouse_listener is not None:
+            return True
+        try:
+            from pynput import keyboard, mouse
+
+            self._keyboard_listener = keyboard.Listener(on_press=self._on_key_press)
+            self._mouse_listener = mouse.Listener(on_click=self._on_mouse_click)
+            self._keyboard_listener.start()
+            self._mouse_listener.start()
+            return True
+        except Exception:
+            self.stop()
+            return False
+
+    def _on_key_press(self, _key):
+        self._event_bridge.input_detected.emit()
+
+    def _on_mouse_click(self, _x, _y, _button, pressed):
+        if pressed:
+            self._event_bridge.input_detected.emit()
+
+    def stop(self):
+        for listener in (self._keyboard_listener, self._mouse_listener):
+            if listener is not None:
+                try:
+                    listener.stop()
+                except Exception:
+                    pass
+            self._keyboard_listener = None
+            self._mouse_listener = None
 
 
 class DesktopPet(QLabel):
@@ -90,6 +147,30 @@ class DesktopPet(QLabel):
         self.click_recovery_timer = QTimer(self)
         self.click_recovery_timer.setSingleShot(True)
         self.click_recovery_timer.timeout.connect(self.recover_from_click)
+        self.input_count = 0
+        self._input_event_bridge = InputEventBridge(self)
+        self._input_event_bridge.input_detected.connect(self.record_input_event)
+        self._input_monitor = InputMonitor(self._input_event_bridge)
+        self._input_monitor_available = self._input_monitor.start()
+        self._input_monitor_enabled = self._input_monitor_available
+        self._input_counter_strip = QLabel()
+        self._input_counter_strip.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool)
+        self._input_counter_strip.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self._input_counter_strip.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._input_counter_strip.setFixedWidth(220)
+        self._input_counter_strip.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._input_counter_strip.setStyleSheet(
+            'background: #fff; color: #000;'
+            'border: 1px solid #ddd; border-radius: 8px; padding: 2px 6px;')
+        self._input_reward_popup = None
+        self._input_illustration_active = False
+        self._input_illustration_previous_gif = 0
+        self._input_illustration_timer = QTimer(self)
+        self._input_illustration_timer.setSingleShot(True)
+        self._input_illustration_timer.timeout.connect(self._finish_input_illustration)
         self._busy_thinking = False
         self.click_reaction_options = CLICK_REACTION_OPTIONS
         self.double_click_index = getattr(self, '_saved_double_click', 0)
@@ -112,6 +193,72 @@ class DesktopPet(QLabel):
             self.update_frame(self.movie.currentFrameNumber())
         else:
             self.move_to_corner()
+        self._refresh_input_counter_strip()
+
+    def record_input_event(self):
+        """只增加輸入次數，不接觸鍵值、滑鼠座標或按鍵種類。"""
+        self.input_count, reward_due = advance_input_count(self.input_count)
+        self._refresh_input_counter_strip()
+        if reward_due:
+            self.show_input_illustration()
+
+    def _refresh_input_counter_strip(self):
+        self._input_counter_strip.setText(str(self.input_count))
+        pet_pos = self.pos()
+        strip_x = pet_pos.x() + (
+            self.width() - self._input_counter_strip.width()) // 2
+        self._input_counter_strip.move(strip_x, pet_pos.y() + self.height())
+        self._input_counter_strip.show()
+
+    def show_input_illustration(self):
+        """每 500 次輸入播放繪圖動作並從 pics 隨機顯示一張插圖。"""
+        pics_dir = os.path.join(self._resource_path, 'pics')
+        image_paths = glob.glob(os.path.join(pics_dir, '*.png'))
+        if not image_paths:
+            return
+        pixmap = QPixmap(random.choice(image_paths))
+        if pixmap.isNull():
+            return
+        if not self._input_illustration_active:
+            self._input_illustration_previous_gif = self.current_gif_index
+            self._input_illustration_active = True
+        self.switch_to_gif(5)
+        self._input_illustration_timer.start(5000)
+        popup = QLabel()
+        popup.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool)
+        popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        popup.setPixmap(pixmap.scaled(
+            240, 240, Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation))
+        popup.adjustSize()
+        pet_pos = self.pos()
+        popup.move(pet_pos.x() + self.width() + 8, pet_pos.y())
+        popup.show()
+        self._input_reward_popup = popup
+        QTimer.singleShot(5000, popup.close)
+
+    def _finish_input_illustration(self):
+        self._input_illustration_active = False
+        if self._busy_thinking or self.current_gif_index != 5:
+            return
+        self.switch_to_gif(self._input_illustration_previous_gif)
+
+    def toggle_input_monitoring(self, enabled):
+        """切換本機輸入計數；停用時停止全域事件監聽。"""
+        if enabled:
+            self._input_monitor_available = self._input_monitor.start()
+            self._input_monitor_enabled = self._input_monitor_available
+        else:
+            self._input_monitor.stop()
+            self._input_monitor_enabled = False
+        self._refresh_input_counter_strip()
+
+    def moveEvent(self, event):
+        super().moveEvent(event)
+        self._refresh_input_counter_strip()
 
     def load_offsets(self):
         """載入座標配置（每個 GIF 的繪製偏移）"""
@@ -239,6 +386,8 @@ class DesktopPet(QLabel):
         else:
             self.setPixmap(current_frame)
             self.adjustSize()
+        if hasattr(self, '_input_counter_strip'):
+            self._refresh_input_counter_strip()
 
     def wheelEvent(self, event):
         """滑鼠滾輪：縮放桌寵"""
@@ -378,7 +527,9 @@ class DesktopPet(QLabel):
         """AI 請求進行中切到思考表情，結束後恢復"""
         self._busy_thinking = thinking
         if thinking:
-            self._pre_think_index = self.current_gif_index
+            self._pre_think_index = (
+                self._input_illustration_previous_gif
+                if self._input_illustration_active else self.current_gif_index)
             self.switch_to_gif(2)
         elif self.current_gif_index == 2:
             self.switch_to_gif(self._pre_think_index)
@@ -496,6 +647,12 @@ class DesktopPet(QLabel):
         gender_action.triggered.connect(self._ask_gender)
         menu.addAction(gender_action)
         menu.addSeparator()
+        input_action = QAction('輸入計數與插圖（只計次）', self)
+        input_action.setCheckable(True)
+        input_action.setChecked(self._input_monitor_enabled)
+        input_action.triggered.connect(self.toggle_input_monitoring)
+        menu.addAction(input_action)
+        menu.addSeparator()
         quit_action = QAction('退出', self)
         quit_action.triggered.connect(self.do_quit)
         menu.addAction(quit_action)
@@ -503,6 +660,11 @@ class DesktopPet(QLabel):
 
     def do_quit(self):
         """退出前儲存設定"""
+        self._input_monitor.stop()
+        self._input_illustration_timer.stop()
+        self._input_counter_strip.close()
+        if self._input_reward_popup is not None:
+            self._input_reward_popup.close()
         if self.chat_window is not None:
             self.chat_window.close()
         if self.alarm_window is not None:

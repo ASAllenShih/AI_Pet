@@ -265,6 +265,7 @@ class QPixmap:
         self._w = 300 if len(a) == 1 else a[0]
         self._h = 100 if len(a) == 1 else a[1]
     def fill(self, c): pass
+    def isNull(self): return False
     def width(self): return self._w
     def height(self): return self._h
     def scaled(self, w, h, *a):
@@ -389,12 +390,18 @@ if os.path.exists(_settings_path):
     os.remove(_settings_path)
 
 app = QApplication(['pet'])
-p = pet.DesktopPet()
+_original_monitor_start = pet.InputMonitor.start
+pet.InputMonitor.start = lambda self: False
+try:
+    p = pet.DesktopPet()
+finally:
+    pet.InputMonitor.start = _original_monitor_start
 
 check('gif_files 數量 = 7', len(p.gif_files) == 7)
 check('預設待機 gif 是 待機.gif', p.gif_files[p.current_gif_index].endswith('待機.gif'))
 check('預設縮放 = 1.0', p.scale_factor == 1.0)
 check('座標偏移已載入', '拿筆待機.gif' in p.offsets)
+check('輸入計數列只顯示數字', p._input_counter_strip.text() == '0')
 
 # 設定讀寫
 p._pos = (555, 666)
@@ -418,6 +425,54 @@ check('預設文字與視覺模型為 Gemini 3.5 Flash',
 check('預設提示詞支援繁體中文與英文',
     '繁體中文回答' in pet.AI_CONFIG_TEMPLATE['system_prompt']
     and '英文回答' in pet.AI_CONFIG_TEMPLATE['system_prompt'])
+
+_input_count = 0
+for _ in range(499):
+    _input_count, _reward_due = pet.advance_input_count(_input_count)
+check('499 次輸入尚未兌換插圖', _input_count == 499 and not _reward_due)
+_input_count, _reward_due = pet.advance_input_count(_input_count)
+check('第 500 次輸入兌換插圖並重設計數', _input_count == 0 and _reward_due)
+
+p.input_count = 499
+_reward_calls = []
+p.show_input_illustration = lambda: _reward_calls.append(True)
+p.record_input_event()
+check('第 500 次實際輸入觸發插圖',
+      p.input_count == 0 and len(_reward_calls) == 1
+      and p._input_counter_strip.text() == '0')
+del p.show_input_illustration
+
+with tempfile.TemporaryDirectory() as temp_dir:
+    _pics_dir = os.path.join(temp_dir, 'pics')
+    os.mkdir(_pics_dir)
+    open(os.path.join(_pics_dir, 'sample.png'), 'wb').close()
+    _saved_resource_path = p._resource_path
+    try:
+        p._resource_path = temp_dir
+        p.switch_to_gif(0)
+        p.show_input_illustration()
+        check('產生插圖時切換到連續繪製 GIF',
+              p.current_gif_index == 5
+              and p._input_illustration_timer._started == 5000)
+        p._finish_input_illustration()
+        check('繪圖 GIF 播放後恢復原本動作', p.current_gif_index == 0)
+    finally:
+        p._resource_path = _saved_resource_path
+        p._input_illustration_timer.stop()
+        if p._input_reward_popup is not None:
+            p._input_reward_popup.close()
+
+class _InputSignal:
+    def __init__(self): self.count = 0
+    def emit(self): self.count += 1
+
+_signal = _InputSignal()
+_bridge = type('_Bridge', (), {'input_detected': _signal})()
+_monitor = pet.InputMonitor(_bridge)
+_monitor._on_key_press('sensitive-key-value')
+_monitor._on_mouse_click(123, 456, 'left-button', False)
+_monitor._on_mouse_click(123, 456, 'left-button', True)
+check('輸入監聽只計算按下事件', _signal.count == 2)
 
 with tempfile.TemporaryDirectory() as temp_dir:
     parent_config_path = os.path.join(temp_dir, pet.AI_CONFIG_FILE)
