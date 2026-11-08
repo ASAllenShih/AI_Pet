@@ -25,7 +25,7 @@ python pet.py
 | 左鍵單擊 | 隨機表情互動（得意/思考/期待），2 秒後恢復 |
 | 左鍵雙擊 | 在待機狀態與選定的「雙擊動作」之間切換（可自選動作） |
 | 滑鼠滾輪 | 縮放大小（0.5x ~ 2x） |
-| 輸入計數 | 白底黑字顯示目前次數；鍵盤按下與滑鼠點擊累計 500 次後播放繪圖 GIF 並顯示一張插圖，只計次、不記錄輸入內容 |
+| 輸入計數 | 白底黑字顯示目前次數；鍵盤按下與滑鼠點擊累計 50 次後播放繪圖 GIF 並顯示一張插圖，只計次、不記錄輸入內容 |
 | 右鍵選單 | 聊天 / 定時提醒 / 重置位置和大小 / 開機自啟 / 雙擊動作 / 輸入計數開關 / 更換稱呼 / 退出 |
 
 ### 右鍵選單
@@ -81,19 +81,21 @@ AI配置.json.example  AI 配置模板（無金鑰，首次執行會複製成 AI
 座標配置.json        每個 GIF 的繪製偏移（缺失時使用預設值 0）
 設定.json           記憶上次位置/大小（退出時自動生成）
 使用者.json         記憶你的性別（首次啟動選擇後生成）
+docs/               專案文件
 ```
+
+功能清單見 [docs/功能清單.md](docs/功能清單.md)，分享與打包注意事項見 [打包.txt](打包.txt)。
 
 ## 打包成 exe
 
 ```bash
 pip install pyinstaller
-pyinstaller --onefile --windowed --name "小蕾米AI助理" --icon favicon.ico \
-  --add-data "gif;gif" --add-data "favicon.ico;." \
-  --add-data "AI配置.json.example;." pet.py
+pyinstaller --onefile --windowed --name "小蕾米AI助理" --icon favicon.ico --add-data "gif;gif" --add-data "pics;pics" --add-data "favicon.ico;." --add-data "AI配置.json.example;." pet.py
 ```
 
-單檔案輸出在 `dist/小蕾米AI助理.exe`。把 `AI配置.json.example` 複製成
-`AI配置.json` 放到 exe 同目錄並填好 key 即可使用。
+輸出在 `dist/小蕾米AI助理.exe`。發佈時將 `座標配置.json` 放在 exe 同目錄；
+使用者首次啟動後會在該目錄建立 `AI配置.json`，再填入自己的 API key。
+不要把含真實 key 的 `AI配置.json` 一起發佈。
 
 > 打包後**開機自啟**會寫入 exe 的真實路徑（PyInstaller 下用 `sys.argv[0]`，
 > 而非 `sys.executable`——後者在 onefile 模式下指向臨時解壓目錄，會導致自啟失效）。

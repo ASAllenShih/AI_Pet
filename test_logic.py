@@ -427,17 +427,17 @@ check('預設提示詞支援繁體中文與英文',
     and '英文回答' in pet.AI_CONFIG_TEMPLATE['system_prompt'])
 
 _input_count = 0
-for _ in range(499):
+for _ in range(49):
     _input_count, _reward_due = pet.advance_input_count(_input_count)
-check('499 次輸入尚未兌換插圖', _input_count == 499 and not _reward_due)
+check('49 次輸入尚未兌換插圖', _input_count == 49 and not _reward_due)
 _input_count, _reward_due = pet.advance_input_count(_input_count)
-check('第 500 次輸入兌換插圖並重設計數', _input_count == 0 and _reward_due)
+check('第 50 次輸入兌換插圖並重設計數', _input_count == 0 and _reward_due)
 
-p.input_count = 499
+p.input_count = 49
 _reward_calls = []
 p.show_input_illustration = lambda: _reward_calls.append(True)
 p.record_input_event()
-check('第 500 次實際輸入觸發插圖',
+check('第 50 次實際輸入觸發插圖',
       p.input_count == 0 and len(_reward_calls) == 1
       and p._input_counter_strip.text() == '0')
 del p.show_input_illustration

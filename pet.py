@@ -19,7 +19,7 @@
     右鍵選單  = 聊天 / 定時提醒 / 重置位置和大小 / 開機自啟 / 雙擊動作 / 稱謂設定 / 退出
 
 AI 聊天：
-    在程式目錄的 AI配置.json 中填入任意 OpenAI 相容介面的 api_key，
+    在程式目錄的 AI配置.json 中填入AI api_key，
     右鍵選單點"和小蕾米聊天"即可開聊；收到回覆時桌寵上方會彈出短氣泡，
     點氣泡可開啟完整聊天視窗。
 
@@ -51,7 +51,7 @@ from chat import SpeechBubble, AIChatWindow
 from alarm import AlarmPopup, AlarmManager, AlarmWindow
 
 
-INPUTS_PER_ILLUSTRATION = 500
+INPUTS_PER_ILLUSTRATION = 50
 
 
 def advance_input_count(count, threshold=INPUTS_PER_ILLUSTRATION):
@@ -211,7 +211,7 @@ class DesktopPet(QLabel):
         self._input_counter_strip.show()
 
     def show_input_illustration(self):
-        """每 500 次輸入播放繪圖動作並從 pics 隨機顯示一張插圖。"""
+        """每 50 次輸入播放繪圖動作並從 pics 隨機顯示一張插圖。"""
         pics_dir = os.path.join(self._resource_path, 'pics')
         image_paths = glob.glob(os.path.join(pics_dir, '*.png'))
         if not image_paths:

@@ -1,0 +1,72 @@
+小蕾米桌寵：分享與打包清單
+============================
+
+專案根目錄是包含 pet.py、README.md 與 .git 的資料夾。本專案目前位於工作區的「-」資料夾；工作區外層不是乾淨的發佈目錄。
+
+一、分享原始碼
+
+建議只打包 Git 專案中的程式與必要資源：
+- ai.py、alarm.py、chat.py、constants.py、pet.py
+- requirements.txt、README.md、test_logic.py、打包.txt
+- AI配置.json.example、座標配置.json、favicon.ico
+- gif/、pics/、docs/
+
+原始碼包請附 requirements.txt 與必要資源，收件者依下方「收件者操作方式」建立自己的 Python 環境。啟動蕾米.bat 使用上一層的 .venv，屬於本機啟動捷徑，不保證適用於收件者；一般分享可不附。
+
+若要分享 GIF 或插圖素材，先確認你有權利再散布。程式需要 gif/ 與 pics/ 才能完整顯示動作與插圖。
+
+二、絕不可外傳
+
+- 任何含真實 API 金鑰的 AI配置.json。工作區外層目前有一份已填入金鑰的設定；不要把整個工作區直接壓縮或上傳。
+- .venv/：本機 Python 環境，體積大且與電腦環境綁定。
+- 使用者.json、設定.json、鬧鐘配置.json：本機稱謂、桌面位置/大小與提醒資料；需要分享前應移除或另建乾淨副本。
+- 錯誤日誌.txt、ERROR.TXT：可能含本機路徑、模型名稱、端點或錯誤內容；分享前先人工檢查及遮蔽個資。
+- .git/：若只交付程式壓縮檔，不需要 Git 歷史；若要交付 Git 專案，先確認歷史記錄從未提交過金鑰或個資。
+
+AI配置.json.example 是空白範本，可以分享。收件者應自行複製為 AI配置.json 並填入自己的金鑰。
+
+三、不要當成最新版發佈
+
+- Xiaoleimi-AI-Assistant.exe 位於工作區外層，時間較舊且不在目前原始碼專案內；不要和新原始碼混在一起，若要提供 exe 請依 README 從目前原始碼重新建置。
+- __pycache__/、*.pyc、build/、dist/ 是快取或建置產物。分享原始碼時排除；發佈 exe 時只放新建置的成品及必要設定檔。
+- New folder/ 內的截圖不是程式執行所需；確認沒有要提供的示範畫面後再排除。
+- 工作區外層的使用者.json、設定.json、功能.txt 不是目前 Git 專案的正式來源；功能清單已整理在 docs/功能清單.md。不要把外層整包混入發佈檔。
+
+四、打包前檢查
+
+1. 從專案根目錄建立壓縮檔，不要壓縮整個工作區。
+2. 確認壓縮檔內沒有 AI配置.json、使用者資料、鬧鐘資料、日誌、.venv/ 或 __pycache__/。
+3. 原始碼版本確認有 gif/、pics/、AI配置.json.example 及座標配置.json。
+4. exe 發佈依 README 建置；將座標配置.json 放在 exe 同目錄，且不要附上自己的 API 金鑰。
+
+五、收件者操作方式
+
+A. 收到原始碼壓縮檔（Windows）
+
+1. 將壓縮檔解壓縮到一般資料夾，確認 pet.py、requirements.txt、gif/、pics/ 與座標配置.json 都在同一個專案根目錄結構中。
+2. 安裝 64 位元 Python 3.13，安裝時啟用 Python Launcher（py）。不需要使用你的 .venv。
+3. 在專案根目錄開啟 PowerShell，建立專屬虛擬環境並安裝套件：
+
+	py -3.13 -m venv .venv
+	.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+4. 啟動桌寵：
+
+	.\.venv\Scripts\python.exe pet.py
+
+5. 第一次啟動會建立個人設定檔並詢問稱謂性別。若只使用桌寵功能，不必設定 AI 金鑰。
+6. 要使用 AI 聊天時，複製 AI配置.json.example 為 AI配置.json，將自己的 Gemini API 金鑰填入 api_key，再重新啟動程式。金鑰只留在自己的電腦，不要回傳給分享者。
+
+B. 收到已建置的 exe 發佈資料夾
+
+1. 將整個發佈資料夾解壓縮到自己有寫入權限的位置，不要只抽出 exe；確認座標配置.json 與 exe 放在同一層。
+2. 雙擊 小蕾米AI助理.exe 啟動。此版本已內含 GIF、插圖及必要程式依賴，不必另外安裝 Python。
+3. 第一次啟動後，程式會在 exe 同一層建立個人設定檔。需要 AI 聊天時，複製 AI配置.json.example 為 AI配置.json，填入自己的 Gemini API 金鑰後重新啟動。
+4. Windows 若顯示未知發行者或 SmartScreen 警告，先確認檔案來自可信任分享者且版本未被修改，再自行決定是否執行。
+
+C. 常見狀況
+
+- 找不到 py：重新安裝 Python 3.13，並啟用 Python Launcher；也可用 Python 安裝路徑下的 python.exe 取代命令中的 py -3.13。
+- 缺少套件：在專案根目錄重新執行 .\.venv\Scripts\python.exe -m pip install -r requirements.txt。
+- 桌寵能開但 AI 聊天不可用：確認 AI配置.json 存在、api_key 已填入有效金鑰，並確認電腦可連線到設定的 API。
+- exe 無法啟動或素材缺失：重新解壓完整發佈資料夾；不要單獨移動 exe，並確認座標配置.json 位於 exe 旁。
