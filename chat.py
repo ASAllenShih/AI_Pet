@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""AI 聊天：短气泡 + 完整聊天窗口"""
+"""AI 聊天：短氣泡 + 完整聊天視窗"""
 import os
 import base64
 import time
@@ -11,7 +11,7 @@ from ai import trim_history, AIWorker
 
 
 class SpeechBubble(QWidget):
-    """AI 回复短气泡：在桌宠上方短暂显示，点击可打开聊天窗口"""
+    """AI 回覆短氣泡：在桌寵上方短暫顯示，點選可開啟聊天視窗"""
 
     def __init__(self, text, start_pos, on_click=None, parent=None):
         super().__init__(parent)
@@ -86,7 +86,7 @@ class SpeechBubble(QWidget):
 
 
 class AIChatWindow(QWidget):
-    """AI 聊天窗口：消息列表 + 输入框（调用 OpenAI 兼容接口）"""
+    """AI 聊天視窗：訊息列表 + 輸入框（呼叫 OpenAI 相容介面）"""
 
     def __init__(self, pet, config, parent=None):
         super().__init__(parent)
@@ -120,46 +120,46 @@ class AIChatWindow(QWidget):
         input_layout = QHBoxLayout(input_row)
         input_layout.setContentsMargins(0, 0, 0, 0)
         input_layout.setSpacing(6)
-        self._attach_btn = QPushButton('图片', input_row)
+        self._attach_btn = QPushButton('圖片', input_row)
         self._attach_btn.setStyleSheet('color: black;')
         self._attach_btn.clicked.connect(self.attach_image)
         input_layout.addWidget(self._attach_btn)
         self._input = QLineEdit(input_row)
-        self._input.setPlaceholderText('输入问题，回车发送…')
+        self._input.setPlaceholderText('輸入問題，回車傳送…')
         self._input.setStyleSheet('placeholder-text-color: black; color: black;')
         self._input.returnPressed.connect(self.send)
         input_layout.addWidget(self._input, 1)
-        self._send_btn = QPushButton('发送', input_row)
+        self._send_btn = QPushButton('傳送', input_row)
         self._send_btn.setStyleSheet('color: black;')
         self._send_btn.clicked.connect(self.send)
         input_layout.addWidget(self._send_btn)
         layout.addWidget(input_row)
 
         self._pending_image = None
-        self._add_message('assistant', '你好呀～我是小蕾米，学习、工作、生活的问题都可以问我！')
+        self._add_message('assistant', '你好呀～我是小蕾米，學習、工作、生活的問題都可以問我！')
 
     def attach_image(self):
-        """选择一张题目图片附加到下次发送"""
-        path, _ = QFileDialog.getOpenFileName(self, '选择题目图片', '',
-                                              '图片文件 (*.png *.jpg *.jpeg *.bmp *.gif)')
+        """選擇一張題目圖片附加到下次傳送"""
+        path, _ = QFileDialog.getOpenFileName(self, '選擇題目圖片', '',
+                                              '圖片檔案 (*.png *.jpg *.jpeg *.bmp *.gif)')
         if not path:
             return
         ext = os.path.splitext(path)[1].lstrip('.').lower()
         mime = {'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg',
                 'bmp': 'image/bmp', 'gif': 'image/gif'}.get(ext, 'image/png')
         self._pending_image = (path, mime)
-        self._input.setPlaceholderText('已附加图片，可输入问题后发送')
+        self._input.setPlaceholderText('已附加圖片，可輸入問題後傳送')
         self._input.setFocus()
 
     def _build_image_content(self, image, text):
-        """把图片转成 OpenAI 兼容的 content 列表"""
+        """把圖片轉成 OpenAI 相容的 content 列表"""
         path, mime = image
         with open(path, 'rb') as f:
             b64 = base64.b64encode(f.read()).decode('ascii')
         content = [{'type': 'image_url',
                     'image_url': {'url': 'data:{};base64,{}'.format(mime, b64)}}]
         content.append({'type': 'text',
-                        'text': text or '请仔细解答这张图片中的题目，并给出过程。'})
+                        'text': text or '請仔細解答這張圖片中的題目，並給出過程。'})
         return content
 
     def _add_message(self, role, text):
@@ -184,14 +184,14 @@ class AIChatWindow(QWidget):
             return
         if not self._config.get('api_key'):
             QMessageBox.warning(self, '未配置 API',
-                                '请先在程序目录的 AI配置.json 中填写 api_key 后重试。')
+                                '請先在程式目錄的 AI配置.json 中填寫 api_key 後重試。')
             return
         model = self._config.get('model', '')
         if self._pending_image:
             image = self._pending_image
             self._pending_image = None
-            self._input.setPlaceholderText('输入问题，回车发送…')
-            self._add_message('user', ('[图片] ' + text) if text else '[图片]')
+            self._input.setPlaceholderText('輸入問題，回車傳送…')
+            self._add_message('user', ('[圖片] ' + text) if text else '[圖片]')
             self._history.append({'role': 'user',
                                   'content': self._build_image_content(image, text)})
             model = self._config.get('vision_model', '') or model
@@ -217,8 +217,8 @@ class AIChatWindow(QWidget):
         self._input.setEnabled(True)
         self._pet.set_thinking(False)
         if error:
-            self._add_message('assistant', '[出错了] ' + error)
-            self._pet.show_bubble('唔，刚才出错了…')
+            self._add_message('assistant', '[出錯了] ' + error)
+            self._pet.show_bubble('唔，剛才出錯了…')
             return
         self._history.append({'role': 'assistant', 'content': text})
         self._add_message('assistant', text)

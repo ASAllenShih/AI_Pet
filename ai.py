@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
-"""AI 聊天逻辑：后台请求线程 + 消息历史裁剪"""
+"""AI 聊天邏輯：後臺請求執行緒 + 訊息歷史裁剪"""
 import json
 import urllib.request
 from PyQt6.QtCore import QThread, pyqtSignal
 
 
 def trim_history(history, max_history):
-    """保留首条 system 消息 + 最近 max_history 条对话消息"""
+    """保留首條 system 訊息 + 最近 max_history 條對話訊息"""
     if not history:
         return history
     return [history[0]] + history[1:][-max_history:]
 
 
 class AIWorker(QThread):
-    """后台线程调用 OpenAI 兼容 /chat/completions，避免阻塞界面"""
+    """後臺執行緒呼叫 OpenAI 相容 /chat/completions，避免阻塞介面"""
     finished = pyqtSignal(str, str)
 
     def __init__(self, base_url, api_key, model, messages, parent=None):

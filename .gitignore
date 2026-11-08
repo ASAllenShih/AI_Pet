@@ -10,9 +10,9 @@ dist/
 # 个人数据 / 配置（含 API key，勿提交）
 AI配置.json
 使用者.json
-设置.json
-闹钟配置.json
-错误日志.txt
+設定.json
+鬧鐘配置.json
+錯誤日誌.txt
 
 # 临时文件
 _tmp_test.jpg

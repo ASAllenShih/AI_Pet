@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""离线逻辑测试：用 mock 的 Qt 类验证 pet.py 的状态机逻辑（无需真实 GUI/显示器）"""
+"""離線邏輯測試：用 mock 的 Qt 類驗證 pet.py 的狀態機邏輯（無需真實 GUI/顯示器）"""
 import sys
 import types
 import json
 import os
 import time
 
-# ---------- 构造假的 PyQt5 模块 ----------
+# ---------- 構造假的 PyQt5 模組 ----------
 class Signal:
     def __init__(self): self.slots = []
     def connect(self, fn): self.slots.append(fn)
@@ -337,7 +337,7 @@ class _QtConsts:
 
 class _Qt:
     def __getattr__(self, name):
-        raise AttributeError(f'未在 mock 中定义 Qt.{name}，请补充')
+        raise AttributeError(f'未在 mock 中定義 Qt.{name}，請補充')
 
 class _QtModule:
     Qt = _QtConsts()
@@ -374,7 +374,7 @@ setattr(qg, 'QActionGroup', QActionGroup)
 
 import pet
 
-# ---------- 逻辑测试 ----------
+# ---------- 邏輯測試 ----------
 ok = True
 
 def check(name, cond):
@@ -382,83 +382,52 @@ def check(name, cond):
     print(('PASS' if cond else 'FAIL'), name)
     if not cond: ok = False
 
-# 清掉上次运行遗留的设置，保证"默认缩放=1.0"等断言确定性
-_settings_path = os.path.join(os.path.dirname(os.path.abspath(pet.__file__)), '设置.json')
+# 清掉上次執行遺留的設定，保證"預設縮放=1.0"等斷言確定性
+_settings_path = os.path.join(os.path.dirname(os.path.abspath(pet.__file__)), '設定.json')
 if os.path.exists(_settings_path):
     os.remove(_settings_path)
 
 app = QApplication(['pet'])
 p = pet.DesktopPet()
 
-check('gif_files 数量 = 7', len(p.gif_files) == 7)
-check('默认待机 gif 是 待机.gif', p.gif_files[p.current_gif_index].endswith('待机.gif'))
-check('默认缩放 = 1.0', p.scale_factor == 1.0)
-check('画画序列与源码一致', p.draw_sequence == [3, 2, 6, 5, 6, 1])
-check('坐标偏移已加载', '拿笔待机.gif' in p.offsets)
+check('gif_files 數量 = 7', len(p.gif_files) == 7)
+check('預設待機 gif 是 待機.gif', p.gif_files[p.current_gif_index].endswith('待機.gif'))
+check('預設縮放 = 1.0', p.scale_factor == 1.0)
+check('座標偏移已載入', '拿筆待機.gif' in p.offsets)
 
-# 画画流程
-p.start_drawing()
-check('画画开始: drawing=True', p.drawing)
-check('第一步切到 拿笔待机(3)', p.current_gif_index == 3)
-check('拿笔待机固定时长 2000ms', p.draw_timer._started == 2000)
-
-p.next_draw_step()
-check('第二步切到 思考(2)', p.current_gif_index == 2)
-check('思考为随机时长 3000~10000', 3000 <= p.draw_timer._started <= 10000)
-
-p.next_draw_step()
-check('第三步切到 间歇绘制(6)', p.current_gif_index == 6)
-check('间歇绘制固定时长 1800ms', p.draw_timer._started == 1800)
-
-# 走完剩余步骤直到结束
-steps = 0
-while p.drawing:
-    p.next_draw_step()
-    p.draw_timer.stop()
-    steps += 1
-check('画画流程正常结束', not p.drawing)
-check('结束后恢复待机(0)', p.current_gif_index == 0)
-check('结束后弹出作品窗口', hasattr(p, '_popup'))
-
-# 设置读写
+# 設定讀寫
 p._pos = (555, 666)
 p.scale_factor = 1.5
 p.save_settings()
 data = json.load(open(p.settings_file, encoding='utf-8'))
-check('保存位置 x=555', data['x'] == 555)
-check('保存位置 y=666', data['y'] == 666)
-check('保存缩放 1.5', data['scale'] == 1.5)
-
-# 表情切换循环
-p.switch_to_next_gif()
-check('双击切表情 -> 得意(1)', p.current_gif_index == 1)
-p.switch_to_next_gif()
-check('双击切表情 -> 思考(2)', p.current_gif_index == 2)
+check('儲存位置 x=555', data['x'] == 555)
+check('儲存位置 y=666', data['y'] == 666)
+check('儲存縮放 1.5', data['scale'] == 1.5)
 
 # AI 聊天
-check('AI 配置已生成文件', os.path.exists(os.path.join(p._data_dir, pet.AI_CONFIG_FILE)))
-check('AI 配置包含 api_key 字段', 'api_key' in p.ai_config)
-check('AI 配置包含 base_url 字段', 'base_url' in p.ai_config)
+check('AI 配置已生成檔案', os.path.exists(os.path.join(p._data_dir, pet.AI_CONFIG_FILE)))
+check('AI 配置包含 api_key 欄位', 'api_key' in p.ai_config)
+check('AI 配置包含 base_url 欄位', 'base_url' in p.ai_config)
 
-# ============ 使用者性别与称谓 ============
+# ============ 使用者性別與稱謂 ============
 _gender_file = os.path.join(p._data_dir, pet.GENDER_FILE)
 _gender_backup = None
 if os.path.exists(_gender_file):
     _gender_backup = open(_gender_file, encoding='utf-8').read()
     os.remove(_gender_file)
-check('未设置性别时返回 None', p._load_gender() is None)
+check('未設定性別時返回 None', p._load_gender() is None)
 p.set_gender('女')
-check('设置性别后已保存', p._load_gender() == '女')
+check('設定性別後已儲存', p._load_gender() == '女')
 _female_addr = pet.GENDER_ADDRESS['女']
-check('女性称谓不为空', bool(_female_addr))
-check('女性提示词含称谓', _female_addr in p._build_system_prompt())
+check('女性稱謂不為空', bool(_female_addr))
+check('女性提示詞含稱謂', _female_addr in p._build_system_prompt())
 p.set_gender('男')
 _male_addr = pet.GENDER_ADDRESS['男']
-check('男性称谓不为空', bool(_male_addr))
-check('男性提示词含称谓', _male_addr in p._build_system_prompt())
-check('男女称谓不同', _male_addr != _female_addr)
+check('男性稱謂不為空', bool(_male_addr))
+check('男性提示詞含稱謂', _male_addr in p._build_system_prompt())
+check('男女稱謂不同', _male_addr != _female_addr)
 p.gender = None
-check('未设性别时叫"共犯"', '共犯' in p._build_system_prompt())
+check('未設性別時叫"共犯"', '共犯' in p._build_system_prompt())
 if _gender_backup is None:
     if os.path.exists(_gender_file):
         os.remove(_gender_file)
@@ -470,130 +439,99 @@ history = [{'role': 'system', 'content': 's'}] + \
           [{'role': 'user', 'content': str(i)} for i in range(5)]
 t = pet.trim_history(history, 3)
 check('trim_history 保留 system', len(t) == 4 and t[0]['role'] == 'system')
-check('trim_history 只留最近3条', t[-1]['content'] == '4')
+check('trim_history 只留最近3條', t[-1]['content'] == '4')
 check('trim_history 空列表返回空', pet.trim_history([], 5) == [])
 
-bubble = pet.SpeechBubble('测试气泡', pet.QPoint(0, 0), on_click=lambda: None)
-check('气泡已创建并显示', bubble.isVisible() if hasattr(bubble, 'isVisible') else True)
+bubble = pet.SpeechBubble('測試氣泡', pet.QPoint(0, 0), on_click=lambda: None)
+check('氣泡已建立並顯示', bubble.isVisible() if hasattr(bubble, 'isVisible') else True)
 bubble.close()
 
-# open_chat 无 key 时不应创建窗口（临时清空文件中的 key，测完恢复）
+# open_chat 無 key 時不應建立視窗（臨時清空檔案中的 key，測完恢復）
 _ai_file = os.path.join(p._data_dir, pet.AI_CONFIG_FILE)
 _ai_backup = json.load(open(_ai_file, encoding='utf-8'))
 json.dump(dict(_ai_backup, api_key=''), open(_ai_file, 'w', encoding='utf-8'),
           ensure_ascii=False, indent=2)
 p.open_chat()
-check('未配置 key 时不打开聊天窗口', p.chat_window is None)
+check('未配置 key 時不開啟聊天視窗', p.chat_window is None)
 json.dump(_ai_backup, open(_ai_file, 'w', encoding='utf-8'),
           ensure_ascii=False, indent=2)
 
-# 图片题解答
+# 圖片題解答
 _tmp_img = os.path.join(os.path.dirname(os.path.abspath(pet.__file__)), '_tmp_test.jpg')
 with open(_tmp_img, 'w') as f:
     f.write('fake-image-bytes')
 _win = pet.AIChatWindow(p, dict(_ai_backup))
-_img_content = _win._build_image_content((_tmp_img, 'image/jpeg'), '解这道题')
-check('图片消息是 content 列表', isinstance(_img_content, list))
-check('图片消息含 image_url', _img_content[0]['type'] == 'image_url')
-check('图片消息 base64 前缀正确', _img_content[0]['image_url']['url']
+_img_content = _win._build_image_content((_tmp_img, 'image/jpeg'), '解這道題')
+check('圖片訊息是 content 列表', isinstance(_img_content, list))
+check('圖片訊息含 image_url', _img_content[0]['type'] == 'image_url')
+check('圖片訊息 base64 字首正確', _img_content[0]['image_url']['url']
       .startswith('data:image/jpeg;base64,'))
-check('图片消息附带题目文字', _img_content[-1]['text'] == '解这道题')
+check('圖片訊息附帶題目文字', _img_content[-1]['text'] == '解這道題')
 _win.close()
 os.remove(_tmp_img)
 
-# AI 思考表情切换
+# AI 思考表情切換
 p.switch_to_gif(0)
 p.set_thinking(True)
 check('思考中切到 思考.gif(2)', p.current_gif_index == 2)
 p.set_thinking(False)
-check('思考结束恢复待机(0)', p.current_gif_index == 0)
-p.switch_to_next_gif()
+check('思考結束恢復待機(0)', p.current_gif_index == 0)
+p.switch_to_gif(1)
 p.set_thinking(True)
 check('再次思考切到 思考.gif(2)', p.current_gif_index == 2)
 p.set_thinking(False)
-check('思考结束恢复之前的表情', p.current_gif_index == 1)
+check('思考結束恢復之前的表情', p.current_gif_index == 1)
 
-# ============ 小游戏 ============
-check('剪刀赢布', pet.rps_winner('剪刀', '布') == 1)
-check('布赢石头', pet.rps_winner('布', '石头') == 1)
-check('石头输布', pet.rps_winner('石头', '布') == -1)
-check('平局', pet.rps_winner('石头', '石头') == 0)
-
-g = pet.GuessGame(p)
-g._secret = 42
-g._input.setText('10')
-g._guess()
-check('猜小了提示包含"小"', '小' in g._hint.text())
-g._input.setText('42')
-g._guess()
-check('猜中提示包含"猜对"', '猜对' in g._hint.text())
-check('猜中后蕾米得意', p.current_gif_index == 1)
-
-m = pet.MoleGame(p)
-m._running = True
-m._cur = 4
-m._score = 0
-m._hit(4)
-check('打中加分', m._score == 1)
-m._cur = 5
-m._hit(4)
-check('打空减分', m._score == 0)
-
-p.open_game()
-check('打开游戏窗口', p.game_window is not None)
-if p.game_window is not None:
-    p.game_window.close()
-
-# ============ 定时提醒（闹钟 / 倒计时） ============
+# ============ 定時提醒（鬧鐘 / 倒計時） ============
 mgr = p.alarm_manager
-mgr._sound_enabled = False  # 测试时不出声
+mgr._sound_enabled = False  # 測試時不出聲
 mgr.alarms = []
 mgr._popups = []
 mgr.save()
 
 now = time.localtime()
 mgr.add_clock('每天', now.tm_hour, now.tm_min, True)
-mgr.add_countdown('倒计时', 1)
+mgr.add_countdown('倒計時', 1)
 mgr.alarms[-1]['seconds'] = 1
-mgr.add_countdown('长倒计时', 1)
+mgr.add_countdown('長倒計時', 1)
 mgr.add_clock('一次性', now.tm_hour, now.tm_min, False)
-check('闹钟管理器已创建', mgr is not None)
-check('添加后共 4 个', len(mgr.alarms) == 4)
-check('倒计时按分钟换算成秒', mgr.alarms[1]['seconds'] == 1)
+check('鬧鐘管理器已建立', mgr is not None)
+check('新增後共 4 個', len(mgr.alarms) == 4)
+check('倒計時按分鐘換算成秒', mgr.alarms[1]['seconds'] == 1)
 
 _pop0 = len(mgr._popups)
 mgr._tick()
-check('单次闹钟到点标记完成', mgr.alarms[-1].get('done'))
-check('重复闹钟记录当天', mgr.alarms[0].get('last_day') is not None)
-check('重复闹钟未标记完成', not mgr.alarms[0].get('done'))
-check('倒计时到点标记完成', mgr.alarms[1].get('done'))
-check('到点触发弹窗 +3', len(mgr._popups) == _pop0 + 3)
-check('长倒计时仍进行中', not mgr.alarms[2].get('done'))
+check('單次鬧鐘到點標記完成', mgr.alarms[-1].get('done'))
+check('重複鬧鐘記錄當天', mgr.alarms[0].get('last_day') is not None)
+check('重複鬧鐘未標記完成', not mgr.alarms[0].get('done'))
+check('倒計時到點標記完成', mgr.alarms[1].get('done'))
+check('到點觸發彈窗 +3', len(mgr._popups) == _pop0 + 3)
+check('長倒計時仍進行中', not mgr.alarms[2].get('done'))
 
 _pop1 = len(mgr._popups)
 mgr._tick()
-check('同一天不重复弹窗', len(mgr._popups) == _pop1)
-check('长倒计时每秒递减', mgr.alarms[2]['seconds'] == 58)
+check('同一天不重複彈窗', len(mgr._popups) == _pop1)
+check('長倒計時每秒遞減', mgr.alarms[2]['seconds'] == 58)
 
 _aid = mgr.alarms[0]['id']
 mgr.remove(_aid)
-check('删除闹钟后剩 3 个', len(mgr.alarms) == 3)
+check('刪除鬧鐘後剩 3 個', len(mgr.alarms) == 3)
 
 p.open_alarm_window()
-check('打开定时提醒窗口', p.alarm_window is not None)
+check('開啟定時提醒視窗', p.alarm_window is not None)
 if p.alarm_window is not None:
     p.alarm_window.close()
-check('关闭窗口后引用置空', p.alarm_window is None)
+check('關閉視窗後引用置空', p.alarm_window is None)
 mgr.alarms = []
 mgr.save()
 
-# 已关闭并销毁的弹窗不应导致报错
+# 已關閉並銷燬的彈窗不應導致報錯
 class _DeadPopup:
     def isHidden(self):
         raise RuntimeError('wrapped C/C++ object has been deleted')
 mgr._popups = [_DeadPopup()]
-mgr.show_popup('测试', '内容')
-check('已销毁弹窗被安全跳过', len(mgr._popups) == 1)
+mgr.show_popup('測試', '內容')
+check('已銷燬彈窗被安全跳過', len(mgr._popups) == 1)
 mgr._popups = []
 
 print()

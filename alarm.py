@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""定时提醒：闹钟 + 倒计时（弹窗、管理、设置窗口）"""
+"""定時提醒：鬧鐘 + 倒計時（彈窗、管理、設定視窗）"""
 import os
 import json
 import random
@@ -16,7 +16,7 @@ except ImportError:
 
 
 class AlarmPopup(QWidget):
-    """到点提醒弹窗：置顶显示闹钟内容，点击按钮关闭"""
+    """到點提醒彈窗：置頂顯示鬧鐘內容，點選按鈕關閉"""
 
     def __init__(self, title, message, parent=None):
         super().__init__(parent)
@@ -51,13 +51,13 @@ class AlarmPopup(QWidget):
 
 
 class AlarmManager(QObject):
-    """闹钟/倒计时管理器：每秒检查一次，到点弹窗提醒并播放提示音"""
+    """鬧鐘/倒計時管理器：每秒檢查一次，到點彈窗提醒並播放提示音"""
 
     def __init__(self, pet, parent=None):
         super().__init__(parent)
         self._pet = pet
         self._sound_enabled = True
-        self.file = os.path.join(pet._data_dir, '闹钟配置.json')
+        self.file = os.path.join(pet._data_dir, '鬧鐘配置.json')
         self.alarms = self.load()
         self._popups = []
         self._tick_timer = QTimer(self)
@@ -112,18 +112,18 @@ class AlarmManager(QObject):
                 if a['hour'] == now.tm_hour and a['minute'] == now.tm_min:
                     if a.get('last_day') == today:
                         continue
-                    # 先标记完成再触发，避免触发失败导致每秒重试
+                    # 先標記完成再觸發，避免觸發失敗導致每秒重試
                     if a.get('repeat'):
                         a['last_day'] = today
                     else:
                         a['done'] = True
                     changed = True
-                    self._fire(a, '⏰ 闹钟时间到！')
+                    self._fire(a, '⏰ 鬧鐘時間到！')
             else:
                 a['seconds'] = max(0, a['seconds'] - 1)
                 if a['seconds'] <= 0:
                     a['done'] = True
-                    self._fire(a, '⏳ 倒计时结束！')
+                    self._fire(a, '⏳ 倒計時結束！')
                     changed = True
         if changed:
             self.save()
@@ -131,9 +131,9 @@ class AlarmManager(QObject):
     def _fire(self, alarm, title):
         name = (alarm.get('name') or '').strip()
         if alarm['type'] == 'clock':
-            msg = name or '到点啦，快看看时间！'
+            msg = name or '到點啦，快看看時間！'
         else:
-            msg = name or '时间到，休息一下吧！'
+            msg = name or '時間到，休息一下吧！'
         self.show_popup(title, msg)
         self.play_sound()
 
@@ -151,26 +151,26 @@ class AlarmManager(QObject):
         popup = AlarmPopup(title, msg)
         popup.show()
         self._popups.append(popup)
-        # 弹窗关闭后（WA_DeleteOnClose）C++ 对象已被销毁，逐个安全清理
+        # 彈窗關閉後（WA_DeleteOnClose）C++ 物件已被銷燬，逐個安全清理
         keep = []
         for p in self._popups:
             try:
                 if not p.isHidden():
                     keep.append(p)
             except RuntimeError:
-                pass  # 已被销毁的弹窗，直接忽略
+                pass  # 已被銷燬的彈窗，直接忽略
         self._popups = keep
 
 
 class AlarmWindow(QWidget):
-    """定时提醒窗口：支持多个闹钟和倒计时"""
+    """定時提醒視窗：支援多個鬧鐘和倒計時"""
 
     def __init__(self, pet, parent=None):
         super().__init__(parent)
         self._pet = pet
         self._mgr = pet.alarm_manager
         self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint)
-        self.setWindowTitle('⏰ 定时提醒')
+        self.setWindowTitle('⏰ 定時提醒')
         self.setFixedSize(420, 520)
         self.setStyleSheet('font-size: 13px; background: #ffe4f1; color: black;')
 
@@ -178,7 +178,7 @@ class AlarmWindow(QWidget):
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(8)
 
-        clock_title = QLabel('闹钟（指定时刻提醒）', self)
+        clock_title = QLabel('鬧鐘（指定時刻提醒）', self)
         clock_title.setStyleSheet('color: #ff3d8b; font-weight: bold; border: none;')
         layout.addWidget(clock_title)
         clock_row = QHBoxLayout()
@@ -186,11 +186,11 @@ class AlarmWindow(QWidget):
         self._time_edit.setDisplayFormat('HH:mm')
         self._time_edit.setStyleSheet('color: black;')
         self._alarm_name = QLineEdit(self)
-        self._alarm_name.setPlaceholderText('提醒内容（可选）')
+        self._alarm_name.setPlaceholderText('提醒內容（可選）')
         self._alarm_name.setStyleSheet('color: black;')
-        self._repeat_cb = QCheckBox('每天重复', self)
+        self._repeat_cb = QCheckBox('每天重複', self)
         self._repeat_cb.setStyleSheet('color: black;')
-        add_clock_btn = QPushButton('添加闹钟', self)
+        add_clock_btn = QPushButton('新增鬧鐘', self)
         add_clock_btn.setStyleSheet('color: black;')
         add_clock_btn.clicked.connect(self.add_clock)
         clock_row.addWidget(self._time_edit)
@@ -199,18 +199,18 @@ class AlarmWindow(QWidget):
         clock_row.addWidget(add_clock_btn)
         layout.addLayout(clock_row)
 
-        count_title = QLabel('倒计时（定时提醒）', self)
+        count_title = QLabel('倒計時（定時提醒）', self)
         count_title.setStyleSheet('color: #ff3d8b; font-weight: bold; border: none;')
         layout.addWidget(count_title)
         count_row = QHBoxLayout()
         self._count_min = QSpinBox(self)
         self._count_min.setRange(1, 999)
-        self._count_min.setSuffix(' 分钟')
+        self._count_min.setSuffix(' 分鐘')
         self._count_min.setStyleSheet('color: black;')
         self._count_name = QLineEdit(self)
-        self._count_name.setPlaceholderText('名称（可选）')
+        self._count_name.setPlaceholderText('名稱（可選）')
         self._count_name.setStyleSheet('color: black;')
-        add_count_btn = QPushButton('添加倒计时', self)
+        add_count_btn = QPushButton('新增倒計時', self)
         add_count_btn.setStyleSheet('color: black;')
         add_count_btn.clicked.connect(self.add_countdown)
         count_row.addWidget(self._count_min)
@@ -218,7 +218,7 @@ class AlarmWindow(QWidget):
         count_row.addWidget(add_count_btn)
         layout.addLayout(count_row)
 
-        list_title = QLabel('进行中的提醒', self)
+        list_title = QLabel('進行中的提醒', self)
         list_title.setStyleSheet('color: #ff3d8b; font-weight: bold; border: none;')
         layout.addWidget(list_title)
         scroll = QScrollArea(self)
@@ -256,14 +256,14 @@ class AlarmWindow(QWidget):
     def _clock_text(self, a):
         tag = '每天' if a.get('repeat') else '今天'
         if a.get('done'):
-            tag = '已响铃'
+            tag = '已響鈴'
         return '⏰ %02d:%02d  %s（%s）' % (a['hour'], a['minute'], a['name'], tag)
 
     def _count_text(self, a):
         if a.get('done'):
-            return '⏳ %s（已结束）' % a['name']
+            return '⏳ %s（已結束）' % a['name']
         mm, ss = divmod(a['seconds'], 60)
-        return '⏳ %s  剩余 %02d:%02d' % (a['name'], mm, ss)
+        return '⏳ %s  剩餘 %02d:%02d' % (a['name'], mm, ss)
 
     def refresh(self):
         while self._list_layout.count():
@@ -282,7 +282,7 @@ class AlarmWindow(QWidget):
             label.setStyleSheet('color: black; background: #fff0f6;'
                                 'border: 1px solid #ff8fbf; border-radius: 8px;'
                                 'padding: 4px 8px;')
-            del_btn = QPushButton('删除', row)
+            del_btn = QPushButton('刪除', row)
             del_btn.setStyleSheet('color: black;')
             del_btn.clicked.connect(lambda _=False, aid=a['id']: self.remove(aid))
             row_layout.addWidget(label, 1)
@@ -296,7 +296,7 @@ class AlarmWindow(QWidget):
         for a in self._mgr.alarms:
             if a['type'] == 'count' and not a.get('done') and a['id'] in self._row_labels:
                 mm, ss = divmod(a['seconds'], 60)
-                self._row_labels[a['id']].setText('⏳ %s  剩余 %02d:%02d' % (a['name'], mm, ss))
+                self._row_labels[a['id']].setText('⏳ %s  剩餘 %02d:%02d' % (a['name'], mm, ss))
 
     def closeEvent(self, event):
         self._pet.alarm_window = None

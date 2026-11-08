@@ -1,42 +1,39 @@
 # -*- coding: utf-8 -*-
 """
-小蕾米桌宠（PyQt6）
+小蕾米桌寵（PyQt6）
 ============================
-从 ZanyZebra 的 Little-Remielle 打包版反编译还原的开源实现。
+從 ZanyZebra 的 Little-Remielle 打包版反編譯還原的開源實現。
 
-注意：原版使用 PyQt5（Qt 5.15.2），在较新的 Windows 11 上会出现
-"无法初始化 Qt 平台插件" 而无法启动；本版改用 PyQt6（Qt 6），兼容新系统。
+注意：原版使用 PyQt5（Qt 5.15.2），在較新的 Windows 11 上會出現
+"無法初始化 Qt 平臺外掛" 而無法啟動；本版改用 PyQt6（Qt 6），相容新系統。
 
-运行方式：
+執行方式：
     pip install PyQt6
     python pet.py
 
-交互：
-    左键拖拽  = 移动位置
-    左键单击  = 随机表情互动（2 秒后恢复）
-    左键双击  = 切换下一个表情
-    鼠标滚轮  = 缩放（0.5x ~ 2x）
-    右键菜单  = 和小蕾米聊天 / 画画 / 定时提醒 / 重置位置和大小 / 作者信息 / 退出
+互動：
+    左鍵拖拽  = 移動位置
+    左鍵單擊  = 隨機表情互動（2 秒後恢復）
+    左鍵雙擊  = 切換待機與自選動作
+    滑鼠滾輪  = 縮放（0.5x ~ 2x）
+    右鍵選單  = 聊天 / 定時提醒 / 重置位置和大小 / 開機自啟 / 雙擊動作 / 稱謂設定 / 退出
 
 AI 聊天：
-    在程序目录的 AI配置.json 中填入任意 OpenAI 兼容接口的 api_key，
-    右键菜单点"和小蕾米聊天"即可开聊；收到回复时桌宠上方会弹出短气泡，
-    点气泡可打开完整聊天窗口。
+    在程式目錄的 AI配置.json 中填入任意 OpenAI 相容介面的 api_key，
+    右鍵選單點"和小蕾米聊天"即可開聊；收到回覆時桌寵上方會彈出短氣泡，
+    點氣泡可開啟完整聊天視窗。
 
-模块结构：
-    constants.py  常量配置（GIF 列表、画画序列、AI 配置模板）
-    ai.py         AI 后台请求线程 + 消息历史裁剪
-    chat.py       AI 聊天（短气泡 + 聊天窗口）
-    games.py      小游戏（猜数字 / 石头剪刀布 / 打地鼠）
-    alarm.py      定时提醒（闹钟 + 倒计时）
-    draw.py       画画结果弹窗
-    pet.py        桌宠主窗口（本文件）
+模組結構：
+    constants.py  常量配置（GIF 列表、AI 配置模板）
+    ai.py         AI 後臺請求執行緒 + 訊息歷史裁剪
+    chat.py       AI 聊天（短氣泡 + 聊天視窗）
+    alarm.py      定時提醒（鬧鐘 + 倒計時）
+    pet.py        桌寵主視窗（本檔案）
 """
 import sys
 import os
 import random
 import json
-import glob
 import time
 import traceback
 import threading
@@ -46,18 +43,15 @@ from PyQt6.QtWidgets import QApplication, QLabel, QMenu, QMessageBox
 from PyQt6.QtCore import Qt, QTimer, QPoint
 from PyQt6.QtGui import QPixmap, QMovie, QPainter, QIcon, QAction, QActionGroup
 
-from constants import (GIF_NAMES, DRAW_SEQUENCE, SPECIAL_DURATIONS,
-                       CLICK_REACTION_OPTIONS, AI_CONFIG_FILE, AI_CONFIG_TEMPLATE,
+from constants import (GIF_NAMES, CLICK_REACTION_OPTIONS, AI_CONFIG_FILE, AI_CONFIG_TEMPLATE,
                        GENDER_FILE, GENDER_ADDRESS)
 from ai import AIWorker, trim_history
 from chat import SpeechBubble, AIChatWindow
-from games import rps_winner, GuessGame, RPSGame, MoleGame, GameWindow
 from alarm import AlarmPopup, AlarmManager, AlarmWindow
-from draw import DrawResultPopup
 
 
 class DesktopPet(QLabel):
-    """桌宠主窗口：一个置顶透明、播放 GIF 的 QLabel"""
+    """桌寵主視窗：一個置頂透明、播放 GIF 的 QLabel"""
 
     def __init__(self):
         super().__init__()
@@ -79,9 +73,9 @@ class DesktopPet(QLabel):
 
         self.gif_files = [os.path.join(self._resource_path, 'gif', name) for name in GIF_NAMES]
         self.current_gif_index = 0
-        self.config_file = os.path.join(self._data_dir, '坐标配置.json')
+        self.config_file = os.path.join(self._data_dir, '座標配置.json')
         self.offsets = self.load_offsets()
-        self.settings_file = os.path.join(self._data_dir, '设置.json')
+        self.settings_file = os.path.join(self._data_dir, '設定.json')
         self.load_settings()
         self.gender_file = os.path.join(self._data_dir, GENDER_FILE)
         self.gender = self._load_gender()
@@ -92,25 +86,10 @@ class DesktopPet(QLabel):
         self.is_dragging = False
         self.pre_drag_gif_index = 0
         self.drag_threshold = 5
-        self.draw_sequence = DRAW_SEQUENCE
-        self.draw_index = 0
-        self.drawing = False
-        self.draw_timer = QTimer(self)
-        self.draw_timer.timeout.connect(self.next_draw_step)
-        self.special_durations = SPECIAL_DURATIONS
         self.click_recovery_timer = QTimer(self)
         self.click_recovery_timer.setSingleShot(True)
         self.click_recovery_timer.timeout.connect(self.recover_from_click)
-        self.typing_timer = QTimer(self)
-        self.typing_timer.setSingleShot(True)
-        self.typing_timer.timeout.connect(self._typing_finished)
-        self._typing_active = False
         self._busy_thinking = False
-        self._last_key_time = 0.0
-        self._keyboard_listener = None
-        self._global_typing_timer = QTimer(self)
-        self._global_typing_timer.timeout.connect(self._poll_keyboard)
-        self._start_keyboard_listener()
         self.click_reaction_options = CLICK_REACTION_OPTIONS
         self.double_click_index = getattr(self, '_saved_double_click', 0)
         self._double_click_on = False
@@ -119,7 +98,6 @@ class DesktopPet(QLabel):
         self._base_prompt = str(self.ai_config.get('system_prompt', ''))
         self.chat_window = None
         self._bubble = None
-        self.game_window = None
         self.alarm_window = None
         self.alarm_manager = AlarmManager(self)
         self.movie = QMovie(self.gif_files[self.current_gif_index])
@@ -135,14 +113,14 @@ class DesktopPet(QLabel):
             self.move_to_corner()
 
     def load_offsets(self):
-        """加载坐标配置（每个 GIF 的绘制偏移）"""
+        """載入座標配置（每個 GIF 的繪製偏移）"""
         if os.path.exists(self.config_file):
             with open(self.config_file, 'r', encoding='utf-8') as f:
                 return json.load(f)
         return {name: {'x': 0, 'y': 0} for name in GIF_NAMES}
 
     def load_settings(self):
-        """加载上次保存的位置和大小"""
+        """載入上次儲存的位置和大小"""
         if os.path.exists(self.settings_file):
             with open(self.settings_file, 'r', encoding='utf-8') as f:
                 data = json.load(f)
@@ -152,7 +130,7 @@ class DesktopPet(QLabel):
         self._autostart = self._check_autostart()
 
     def save_settings(self):
-        """保存当前位置和大小"""
+        """儲存當前位置和大小"""
         pos = self.pos()
         data = {'x': pos.x(), 'y': pos.y(), 'scale': self.scale_factor,
                 'double_click': self.double_click_index}
@@ -160,7 +138,7 @@ class DesktopPet(QLabel):
             json.dump(data, f, ensure_ascii=False, indent=2)
 
     def _check_autostart(self):
-        """检查是否已设置开机自启"""
+        """檢查是否已設定開機自啟"""
         if not sys.platform.startswith('win'):
             return False
         try:
@@ -175,7 +153,7 @@ class DesktopPet(QLabel):
             return False
 
     def _set_autostart(self, enable):
-        """设置或取消开机自启（注册表 Run 键）"""
+        """設定或取消開機自啟（登錄檔 Run 鍵）"""
         if not sys.platform.startswith('win'):
             return False
         try:
@@ -201,37 +179,37 @@ class DesktopPet(QLabel):
             return False
 
     def toggle_autostart(self):
-        """切换开机自启状态"""
+        """切換開機自啟狀態"""
         if not self._set_autostart(not self._autostart):
-            QMessageBox.warning(self, '开机自启',
-                                '设置开机自启失败（仅支持 Windows）')
+            QMessageBox.warning(self, '開機自啟',
+                                '設定開機自啟失敗（僅支援 Windows）')
         else:
             box = QMessageBox(self)
-            box.setWindowTitle('开机自启')
-            box.setText('已%s开机自启' % ('开启' if self._autostart else '关闭'))
+            box.setWindowTitle('開機自啟')
+            box.setText('已%s開機自啟' % ('開啟' if self._autostart else '關閉'))
             box.exec()
 
     def reset_position_and_size(self):
-        """重置位置和大小到默认"""
+        """重置位置和大小到預設"""
         self.scale_factor = 1
         self.move_to_corner()
         self.update_frame(self.movie.currentFrameNumber())
         self.save_settings()
 
     def set_double_click_action(self, index):
-        """设置双击动作（从 GIF_NAMES 中自选）"""
+        """設定雙擊動作（從 GIF_NAMES 中自選）"""
         self.double_click_index = index
         self.save_settings()
 
     def move_to_corner(self):
-        """移动到屏幕右下角"""
+        """移動到螢幕右下角"""
         screen = QApplication.primaryScreen().geometry()
         x = screen.width() - self.width() - 100
         y = screen.height() - self.height() - 100
         self.move(x, y)
 
     def update_frame(self, frame_number):
-        """更新每一帧：应用坐标偏移并缩放"""
+        """更新每一幀：應用座標偏移並縮放"""
         current_frame = self.movie.currentPixmap()
         if current_frame.isNull():
             return
@@ -262,7 +240,7 @@ class DesktopPet(QLabel):
             self.adjustSize()
 
     def wheelEvent(self, event):
-        """鼠标滚轮：缩放桌宠"""
+        """滑鼠滾輪：縮放桌寵"""
         delta = event.angleDelta().y()
         if delta > 0:
             self.scale_factor *= 1.1
@@ -272,49 +250,8 @@ class DesktopPet(QLabel):
         self.update_frame(self.movie.currentFrameNumber())
         event.accept()
 
-    def start_drawing(self):
-        """开始画一张画：执行一轮动画序列后停止并弹作品"""
-        self.drawing = True
-        self.draw_index = 0
-        self.switch_to_gif(self.draw_sequence[self.draw_index])
-        self.schedule_next_draw_step()
-
-    def schedule_next_draw_step(self):
-        """安排下一步的等待时间"""
-        current_gif = self.draw_sequence[self.draw_index]
-        if current_gif in self.special_durations:
-            duration = self.special_durations[current_gif]
-        else:
-            duration = random.randint(3000, 10000)
-        self.draw_timer.start(duration)
-
-    def next_draw_step(self):
-        """执行下一步，到达序列末尾后停止"""
-        self.draw_index += 1
-        if self.draw_index >= len(self.draw_sequence):
-            self.drawing = False
-            self.draw_timer.stop()
-            self.switch_to_gif(0)
-            self.show_draw_result()
-            return
-        self.switch_to_gif(self.draw_sequence[self.draw_index])
-        self.schedule_next_draw_step()
-
-    def show_draw_result(self):
-        """在桌宠右上角弹出随机画画结果图片"""
-        pics_dir = os.path.join(self._resource_path, 'pics')
-        if not os.path.exists(pics_dir):
-            return
-        png_files = glob.glob(os.path.join(pics_dir, '*.png'))
-        if not png_files:
-            return
-        pic_path = random.choice(png_files)
-        pet_pos = self.frameGeometry().topRight()
-        start_pos = QPoint(pet_pos.x() - 30, pet_pos.y() - 20)
-        self._popup = DrawResultPopup(pic_path, start_pos)
-
     def load_ai_config(self):
-        """加载 AI 配置，缺失时优先用 AI配置.json.example 生成，否则用内置模板"""
+        """載入 AI 配置，缺失時優先用 AI配置.json.example 生成，否則用內建模板"""
         path = os.path.join(self._data_dir, AI_CONFIG_FILE)
         cfg = dict(AI_CONFIG_TEMPLATE)
         if not os.path.exists(path):
@@ -343,7 +280,7 @@ class DesktopPet(QLabel):
         return cfg
 
     def _load_gender(self):
-        """读取使用者性别，未设置返回 None"""
+        """讀取使用者性別，未設定返回 None"""
         try:
             with open(self.gender_file, 'r', encoding='utf-8') as f:
                 return json.load(f).get('gender')
@@ -351,7 +288,7 @@ class DesktopPet(QLabel):
             return None
 
     def _save_gender(self):
-        """保存使用者性别"""
+        """儲存使用者性別"""
         try:
             with open(self.gender_file, 'w', encoding='utf-8') as f:
                 json.dump({'gender': self.gender}, f, ensure_ascii=False, indent=2)
@@ -359,7 +296,7 @@ class DesktopPet(QLabel):
             pass
 
     def set_gender(self, gender):
-        """设置性别并立即生效（更新称谓提示词）"""
+        """設定性別並立即生效（更新稱謂提示詞）"""
         self.gender = gender
         self._save_gender()
         self.ai_config['system_prompt'] = self._build_system_prompt()
@@ -367,17 +304,17 @@ class DesktopPet(QLabel):
             self.chat_window._history[0]['content'] = self.ai_config['system_prompt']
 
     def _build_system_prompt(self):
-        """根据性别生成完整系统提示词（追加称谓，未设置时叫"共犯"）"""
+        """根據性別生成完整系統提示詞（追加稱謂，未設定時叫"共犯"）"""
         base = self._base_prompt
         address = GENDER_ADDRESS.get(self.gender, '共犯')
-        return base + '称呼对方为"{}"，绝不叫"主人"。'.format(address)
+        return base + '稱呼對方為"{}"，絕不叫"主人"。'.format(address)
 
     def _ask_gender(self):
-        """选择/修改性别，决定小蕾米对你的称谓"""
+        """選擇/修改性別，決定小蕾米對你的稱謂"""
         box = QMessageBox(self)
-        box.setWindowTitle('你好呀，共犯' if not self.gender else '更换称呼')
-        box.setText('小蕾米想知道共犯是男生还是女生～\n'
-                    '男生会叫"{}"，女生会叫"{}"哦。'.format(
+        box.setWindowTitle('你好呀，共犯' if not self.gender else '更換稱呼')
+        box.setText('小蕾米想知道共犯是男生還是女生～\n'
+                    '男生會叫"{}"，女生會叫"{}"哦。'.format(
                         GENDER_ADDRESS.get('男'), GENDER_ADDRESS.get('女')))
         male = box.addButton('我是男生', QMessageBox.ButtonRole.AcceptRole)
         female = box.addButton('我是女生', QMessageBox.ButtonRole.AcceptRole)
@@ -388,13 +325,13 @@ class DesktopPet(QLabel):
             self.set_gender('女')
 
     def showEvent(self, event):
-        """首次使用弹窗确认性别"""
+        """首次使用彈窗確認性別"""
         super().showEvent(event)
         if self.gender is None:
             QTimer.singleShot(0, self._ask_gender)
 
     def open_chat(self):
-        """打开/聚焦 AI 聊天窗口"""
+        """開啟/聚焦 AI 聊天視窗"""
         if self.chat_window is not None:
             self.chat_window.show()
             self.chat_window.raise_()
@@ -403,26 +340,16 @@ class DesktopPet(QLabel):
         self.ai_config = self.load_ai_config()
         if not self.ai_config.get('api_key'):
             QMessageBox.information(self, 'AI 未配置',
-                                    '请先编辑程序目录下的 AI配置.json，\n'
-                                    '填入 api_key 和 base_url（任意 OpenAI 兼容接口）后重试。')
+                                    '請先編輯程式目錄下的 AI配置.json，\n'
+                                    '填入 api_key 和 base_url（任意 OpenAI 相容介面）後重試。')
             return
         self._base_prompt = str(self.ai_config.get('system_prompt', ''))
         self.ai_config['system_prompt'] = self._build_system_prompt()
         self.chat_window = AIChatWindow(self, self.ai_config)
         self.chat_window.show()
 
-    def open_game(self):
-        """打开/聚焦小游戏窗口"""
-        if self.game_window is not None:
-            self.game_window.show()
-            self.game_window.raise_()
-            self.game_window.activateWindow()
-            return
-        self.game_window = GameWindow(self)
-        self.game_window.show()
-
     def open_alarm_window(self):
-        """打开/聚焦定时提醒窗口"""
+        """開啟/聚焦定時提醒視窗"""
         if self.alarm_window is not None:
             self.alarm_window.show()
             self.alarm_window.raise_()
@@ -432,62 +359,16 @@ class DesktopPet(QLabel):
         self.alarm_window.show()
 
     def set_thinking(self, thinking):
-        """AI 请求进行中切到思考表情，结束后恢复"""
+        """AI 請求進行中切到思考表情，結束後恢復"""
         self._busy_thinking = thinking
         if thinking:
             self._pre_think_index = self.current_gif_index
             self.switch_to_gif(2)
         elif self.current_gif_index == 2:
-            if self.drawing:
-                self.switch_to_gif(self.draw_sequence[self.draw_index])
-            else:
-                self.switch_to_gif(self._pre_think_index)
-
-    def set_typing(self, typing):
-        """用户在聊天框打字时切换到连续绘制动画，停止 1 秒后恢复"""
-        if typing:
-            self._typing_active = True
-            self.typing_timer.stop()
-            self.click_recovery_timer.stop()
-            self.switch_to_gif(5)
-        else:
-            self.typing_timer.stop()
-            if self._typing_active:
-                self._typing_finished()
-
-    def _typing_finished(self):
-        """打字停止：恢复之前的表情"""
-        self._typing_active = False
-        if self.current_gif_index == 5:
-            if self._busy_thinking:
-                self.switch_to_gif(2)
-            elif self.drawing:
-                self.switch_to_gif(self.draw_sequence[self.draw_index])
-            else:
-                self.switch_to_gif(0)
-
-    def _start_keyboard_listener(self):
-        """启动全局键盘监听线程（记录按键时间戳）"""
-        try:
-            from pynput import keyboard
-        except Exception:
-            return
-        def _on_press(key):
-            self._last_key_time = time.time()
-        self._keyboard_listener = keyboard.Listener(on_press=_on_press)
-        self._keyboard_listener.daemon = True
-        self._keyboard_listener.start()
-        self._global_typing_timer.start(300)
-
-    def _poll_keyboard(self):
-        """轮询全局按键：最近 1 秒有按键则播放打字动画"""
-        if time.time() - self._last_key_time < 1.0:
-            self.set_typing(True)
-        else:
-            self.set_typing(False)
+            self.switch_to_gif(self._pre_think_index)
 
     def show_bubble(self, text):
-        """在桌宠上方弹出短气泡，点击打开聊天窗口"""
+        """在桌寵上方彈出短氣泡，點選開啟聊天視窗"""
         text = text.strip()
         if not text:
             return
@@ -503,14 +384,11 @@ class DesktopPet(QLabel):
         self._bubble = SpeechBubble(text, start_pos, on_click=self.open_chat)
 
     def recover_from_click(self):
-        """单击互动后恢复"""
-        if self.drawing:
-            self.switch_to_gif(self.draw_sequence[self.draw_index])
-        else:
-            self.switch_to_gif(0)
+        """單擊互動後恢復"""
+        self.switch_to_gif(0)
 
     def mousePressEvent(self, event):
-        """鼠标按下事件"""
+        """滑鼠按下事件"""
         if event.button() == Qt.MouseButton.LeftButton:
             self.press_position = event.globalPosition().toPoint()
             self.drag_position = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
@@ -519,7 +397,7 @@ class DesktopPet(QLabel):
             event.accept()
 
     def mouseMoveEvent(self, event):
-        """鼠标移动事件（拖拽）"""
+        """滑鼠移動事件（拖拽）"""
         if event.buttons() & Qt.MouseButton.LeftButton:
             current_pos = event.globalPosition().toPoint()
             distance = (current_pos - self.press_position).manhattanLength()
@@ -531,7 +409,7 @@ class DesktopPet(QLabel):
                 event.accept()
 
     def mouseReleaseEvent(self, event):
-        """鼠标释放事件"""
+        """滑鼠釋放事件"""
         if event.button() == Qt.MouseButton.LeftButton:
             current_pos = event.globalPosition().toPoint()
             distance = (current_pos - self.press_position).manhattanLength()
@@ -551,7 +429,7 @@ class DesktopPet(QLabel):
             self.show_context_menu(event.globalPosition().toPoint())
 
     def mouseDoubleClickEvent(self, event):
-        """鼠标双击：在默认动作与选定的双击动作之间切换"""
+        """滑鼠雙擊：在預設動作與選定的雙擊動作之間切換"""
         if event.button() == Qt.MouseButton.LeftButton:
             self.click_recovery_timer.stop()
             self._suppress_next_release = True
@@ -563,28 +441,14 @@ class DesktopPet(QLabel):
                 self.switch_to_gif(self.double_click_index)
             event.accept()
 
-    def switch_to_next_gif(self):
-        """切换到下一个 GIF（保留给其他用途）"""
-        self.current_gif_index = (self.current_gif_index + 1) % len(self.gif_files)
-        self.switch_to_gif(self.current_gif_index)
-
     def show_context_menu(self, position):
-        """显示右键菜单"""
+        """顯示右鍵選單"""
         menu = QMenu(self)
         chat_action = QAction('和小蕾米聊天', self)
         chat_action.triggered.connect(self.open_chat)
         menu.addAction(chat_action)
         menu.addSeparator()
-        draw_action = QAction('画画', self)
-        draw_action.setEnabled(not self.drawing)
-        draw_action.triggered.connect(self.start_drawing)
-        menu.addAction(draw_action)
-        menu.addSeparator()
-        game_action = QAction('和小蕾米玩游戏', self)
-        game_action.triggered.connect(self.open_game)
-        menu.addAction(game_action)
-        menu.addSeparator()
-        alarm_action = QAction('⏰ 定时提醒', self)
+        alarm_action = QAction('⏰ 定時提醒', self)
         alarm_action.triggered.connect(self.open_alarm_window)
         menu.addAction(alarm_action)
         menu.addSeparator()
@@ -592,7 +456,7 @@ class DesktopPet(QLabel):
         reset_action.triggered.connect(self.reset_position_and_size)
         menu.addAction(reset_action)
         menu.addSeparator()
-        autostart_action = QAction('开机自启', self)
+        autostart_action = QAction('開機自啟', self)
         autostart_action.setCheckable(True)
         autostart_action.setChecked(self._autostart)
         autostart_action.triggered.connect(self.toggle_autostart)
@@ -600,7 +464,7 @@ class DesktopPet(QLabel):
             autostart_action.setEnabled(False)
         menu.addAction(autostart_action)
         menu.addSeparator()
-        dbl_menu = QMenu('🖱 双击动作', menu)
+        dbl_menu = QMenu('🖱 雙擊動作', menu)
         dbl_group = QActionGroup(self)
         dbl_group.setExclusive(True)
         for i, name in enumerate(GIF_NAMES):
@@ -612,63 +476,26 @@ class DesktopPet(QLabel):
             dbl_menu.addAction(act)
         menu.addMenu(dbl_menu)
         menu.addSeparator()
-        gender_action = QAction('✏️ 更换称呼（性别）', self)
+        gender_action = QAction('✏️ 更換稱呼（性別）', self)
         gender_action.triggered.connect(self._ask_gender)
         menu.addAction(gender_action)
         menu.addSeparator()
-        about_action = QAction('作者信息', self)
-        about_action.triggered.connect(self.show_about)
-        menu.addAction(about_action)
         quit_action = QAction('退出', self)
         quit_action.triggered.connect(self.do_quit)
         menu.addAction(quit_action)
         menu.exec(position)
 
-    def show_about(self):
-        """作者信息：展示作者头像图片 + 一句寄语"""
-        box = QMessageBox(self)
-        box.setWindowTitle('作者信息')
-        box.setText('抖音：每天都要保持嘴角上扬啊\n抖音号：4614574078d')
-        image_path = ''
-        for name in ('作者.png', '作者.jpg', '作者.jpeg'):
-            candidate = os.path.join(self._resource_path, name)
-            if os.path.exists(candidate):
-                image_path = candidate
-                break
-        if not image_path:
-            image_path = os.path.join(self._resource_path, 'favicon.ico')
-        if os.path.exists(image_path):
-            pixmap = QPixmap(image_path)
-            if not pixmap.isNull():
-                pixmap = pixmap.scaled(200, 200,
-                                       Qt.AspectRatioMode.KeepAspectRatio,
-                                       Qt.TransformationMode.SmoothTransformation)
-                label = QLabel()
-                label.setPixmap(pixmap)
-                grid = box.layout()
-                if grid is not None:
-                    grid.addWidget(label, grid.rowCount(), 0, 1, grid.columnCount())
-        box.exec()
-
     def do_quit(self):
-        """退出前保存设置"""
-        self._global_typing_timer.stop()
-        if self._keyboard_listener is not None:
-            try:
-                self._keyboard_listener.stop()
-            except Exception:
-                pass
+        """退出前儲存設定"""
         if self.chat_window is not None:
             self.chat_window.close()
-        if self.game_window is not None:
-            self.game_window.close()
         if self.alarm_window is not None:
             self.alarm_window.close()
         self.save_settings()
         QApplication.quit()
 
     def switch_to_gif(self, index):
-        """切换到指定索引的 GIF"""
+        """切換到指定索引的 GIF"""
         if index != self.current_gif_index:
             self.current_gif_index = index
             self.movie.stop()
@@ -681,11 +508,11 @@ class DesktopPet(QLabel):
 
 if __name__ == '__main__':
     def _excepthook(tp, val, tb):
-        # Ctrl+C 正常停止程序，不当作错误记录
+        # Ctrl+C 正常停止程式，不當作錯誤記錄
         if tp is KeyboardInterrupt:
             return
         try:
-            log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '错误日志.txt')
+            log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '錯誤日誌.txt')
             with open(log_path, 'a', encoding='utf-8') as f:
                 f.write('\n[%s]\n' % time.strftime('%Y-%m-%d %H:%M:%S'))
                 traceback.print_exception(tp, val, tb, file=f)
@@ -695,7 +522,7 @@ if __name__ == '__main__':
 
     sys.excepthook = _excepthook
     app = QApplication(sys.argv)
-    # 桌宠是 Tool 窗口，关闭聊天/游戏窗口时不要退出整个进程
+    # 桌寵是 Tool 視窗，關閉其他視窗時不要退出整個程式
     app.setQuitOnLastWindowClosed(False)
     pet = DesktopPet()
     pet.show()
