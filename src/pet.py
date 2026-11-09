@@ -19,7 +19,7 @@
     右鍵選單  = 聊天 / 定時提醒 / 重置位置和大小 / 開機自啟 / 雙擊動作 / 稱謂設定 / 退出
 
 AI 聊天：
-    在程式目錄的 AI配置.json 中填入AI api_key，
+    在程式目錄 config/AI配置.json 中填入 AI api_key，
     右鍵選單點"和小蕾米聊天"即可開聊；收到回覆時桌寵上方會彈出短氣泡，
     點氣泡可開啟完整聊天視窗。
 
@@ -509,7 +509,7 @@ class DesktopPet(QLabel):
         self.ai_config = self.load_ai_config()
         if not self.ai_config.get('api_key'):
             QMessageBox.information(self, 'AI 未配置',
-                                    '請先編輯程式目錄下的 AI配置.json，\n'
+                                    '請先編輯程式目錄下 config/AI配置.json，\n'
                                     '填入 api_key 和 base_url（任意 OpenAI 相容介面）後重試。')
             return
         self._base_prompt = str(self.ai_config.get('system_prompt', ''))

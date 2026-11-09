@@ -25,7 +25,7 @@ python src/pet.py
 | 左鍵單擊 | 隨機表情互動（得意/思考/期待），2 秒後恢復 |
 | 左鍵雙擊 | 在待機狀態與選定的「雙擊動作」之間切換（可自選動作） |
 | 滑鼠滾輪 | 縮放大小（0.5x ~ 2x） |
-| 輸入計數 | 白底黑字顯示目前次數；鍵盤按下與滑鼠點擊累計 50 次後播放繪圖 GIF 並顯示一張插圖，只計次、不記錄輸入內容 |
+| 輸入計數 | 黑字顯示目前次數；鍵盤按下與滑鼠點擊累計 50 次後播放繪圖 GIF 並顯示一張插圖，只計次、不記錄輸入內容 |
 | 右鍵選單 | 聊天 / 定時提醒 / 重置位置和大小 / 開機自啟 / 雙擊動作 / 輸入計數開關 / 更換稱呼 / 退出 |
 
 ### 右鍵選單
@@ -36,8 +36,8 @@ python src/pet.py
 
 ## AI 聊天
 
-程式使用 Gemini 原生 `generateContent` API。倉庫只提交 `AI配置.json.example`（不含金鑰），
-首次執行若沒有 `AI配置.json` 會自動從該示例生成；文字與圖片問答預設使用 `gemini-3.5-flash`。
+程式使用 Gemini 原生 `generateContent` API。倉庫只提交 `config/AI配置.json.example`（不含金鑰），
+首次執行若沒有 `config/AI配置.json` 會自動從該示例生成；文字與圖片問答預設使用 `gemini-3.5-flash`。
 回覆語言會配合提問：繁體中文提問以繁體中文回答，英文提問以英文回答。
 
 ```json
@@ -51,20 +51,20 @@ python src/pet.py
 }
 ```
 
-1. 到 Google AI Studio 取得 Gemini API 金鑰，複製 `AI配置.json.example` 為 `AI配置.json` 並填入 `api_key`；
+1. 到 Google AI Studio 取得 Gemini API 金鑰，複製 `config/AI配置.json.example` 為 `config/AI配置.json` 並填入 `api_key`；
 2. 右鍵桌寵 → **和小蕾米聊天**，回車傳送問題；
 3. 回覆時桌寵上方會彈出短氣泡，點選氣泡可開啟完整聊天視窗；
 4. 點聊天視窗裡的 **圖片** 按鈕可上傳題目截圖，蕾米會呼叫 `vision_model` 看圖解題；
 5. 全部走標準庫 `urllib`，無需額外安裝依賴，回答不會阻塞介面。
 
-> 首次啟動會彈窗詢問你的性別，稱謂隨性別變化（男「兄弟」/女「姐妹」），
-> 存於 `使用者.json`，可隨時在右鍵選單「更換稱呼（性別）」裡修改。
+> 首次啟動會彈窗詢問你的性別，稱謂隨性別變化（男「先生」/女「小姐」），
+> 存於 `config/使用者.json`，可隨時在右鍵選單「更換稱呼（性別）」裡修改。
 
 ## 保護你的 API Key
 
-`AI配置.json`、`使用者.json`、`設定.json`、`鬧鐘配置.json` 等個人資料已列入
+`config/AI配置.json`、`config/使用者.json`、`config/設定.json`、`config/鬧鐘配置.json` 等個人資料已列入
 `.gitignore`，**不要提交真實 key 到倉庫**。開源自用即可：本地保留真實
-`AI配置.json`，倉庫裡只帶 `AI配置.json.example`。
+`config/AI配置.json`，倉庫裡只帶 `config/AI配置.json.example`。
 
 ## 目錄結構
 
@@ -74,10 +74,7 @@ tests/              離線邏輯測試（mock Qt，無需顯示器）
 assets/gif/         7 個狀態 GIF（待機/得意/思考/拿筆待機/期待/連續繪製/間歇繪製）
 assets/pics/        輸入計數達標時顯示的插圖
 assets/favicon.ico  程式圖示
-AI配置.json.example  AI 配置模板（無金鑰，首次執行會複製成 AI配置.json）
-座標配置.json        每個 GIF 的繪製偏移（缺失時使用預設值 0）
-設定.json           記憶上次位置/大小（退出時自動生成）
-使用者.json         記憶你的性別（首次啟動選擇後生成）
+config/             AI 範本、座標與執行時個人設定 JSON
 docs/               README、功能清單與打包說明
 ```
 
@@ -87,14 +84,13 @@ docs/               README、功能清單與打包說明
 
 ```bash
 pip install pyinstaller
-pyinstaller --onefile --windowed --name "小蕾米AI助理" --icon assets/favicon.ico --add-data "assets;assets" --add-data "AI配置.json.example;." src/pet.py
+pyinstaller --clean --noconfirm --onefile --windowed --name "Xiaoleimi-AI-Assistant2" --icon assets/favicon.ico --add-data "assets;assets" --add-data "config/AI配置.json.example;config" --distpath . --workpath build src/pet.py
 ```
 
-請在專案根目錄執行打包命令。
+請在專案根目錄執行打包命令，exe 會輸出在根目錄。發佈時另附 `config/座標配置.json` 與
+`config/AI配置.json.example`，不要附含真實金鑰的 `config/AI配置.json`。
 
-輸出在 `dist/小蕾米AI助理.exe`。發佈時將 `座標配置.json` 放在 exe 同目錄；
-使用者首次啟動後會在該目錄建立 `AI配置.json`，再填入自己的 API key。
-不要把含真實 key 的 `AI配置.json` 一起發佈。
+使用者首次啟動後會在 exe 同目錄的 `config/` 建立個人設定，再填入自己的 API key。
 
 > 打包後**開機自啟**會寫入 exe 的真實路徑（PyInstaller 下用 `sys.argv[0]`，
 > 而非 `sys.executable`——後者在 onefile 模式下指向臨時解壓目錄，會導致自啟失效）。

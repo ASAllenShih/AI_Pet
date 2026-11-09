@@ -184,7 +184,7 @@ class AIChatWindow(QWidget):
             return
         if not self._config.get('api_key'):
             QMessageBox.warning(self, '未配置 API',
-                                '請先在程式目錄的 AI配置.json 中填寫 api_key 後重試。')
+                                '請先在程式目錄的 config/AI配置.json 中填寫 api_key 後重試。')
             return
         model = self._config.get('model', '')
         if self._pending_image:
