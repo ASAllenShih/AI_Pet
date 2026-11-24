@@ -2,6 +2,7 @@
 """常量配置：GIF 列表、互動選項與 AI 配置模板等"""
 
 # 桌寵使用的 GIF 順序，索引與 assets/gif/ 目錄對應
+# [AI-NOTE][功能區塊] 桌寵動畫與單擊互動常數：定義 7 個 GIF 狀態順序與單擊隨機表情索引（1=得意、2=思考、4=期待）
 GIF_NAMES = ['待機.gif', '得意.gif', '思考.gif', '拿筆待機.gif', '期待.gif', '連續繪製.gif', '間歇繪製.gif']
 
 # 單擊互動時可能切換的表情（得意/思考/期待）
@@ -9,10 +10,12 @@ CLICK_REACTION_OPTIONS = [1, 2, 4]
 
 # ============ 使用者性別與稱謂 ============
 # 首次啟動需選擇性別，稱謂隨性別變化（未設定時預設叫"共犯"）
+# [AI-NOTE][功能區塊] 使用者性別與稱謂設定：定義稱謂儲存檔名與男女對應稱呼對照表
 GENDER_FILE = '使用者.json'
 GENDER_ADDRESS = {'男': '我的共犯先生', '女': '我的共犯小姐'}
 
 # ============ AI 聊天配置 ============
+# [AI-NOTE][功能區塊] Gemini AI 預設設定範本：定義設定檔名、Gemini v1beta 端點、文字／視覺模型、角色提示詞與歷史上限
 AI_CONFIG_FILE = 'AI配置.json'
 AI_CONFIG_TEMPLATE = {
     'base_url': 'https://generativelanguage.googleapis.com/v1beta',

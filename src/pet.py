@@ -37,6 +37,7 @@ import json
 import glob
 import time
 import traceback
+# [AI-NOTE][2.4 檢查] 未使用匯入：threading 為參考版絕區零前景守護殘留匯入，目前本檔案未使用，後續整理時可移除
 import threading
 if sys.platform.startswith('win'):
     import winreg
@@ -51,6 +52,7 @@ from chat import SpeechBubble, AIChatWindow
 from alarm import AlarmPopup, AlarmManager, AlarmWindow
 
 
+# [AI-NOTE][功能區塊] 匿名輸入計數與全域監聽模組：只計算鍵盤／滑鼠按下次數（不記錄按鍵內容或座標），滿 50 次觸發插圖獎勵
 INPUTS_PER_ILLUSTRATION = 50
 
 
@@ -107,6 +109,7 @@ class InputMonitor:
             self._mouse_listener = None
 
 
+# [AI-NOTE][功能區塊] 桌寵主視窗（DesktopPet）：初始化資源／設定路徑、透明置頂視窗、輸入計數條、鬧鐘管理器與預設 GIF 播放
 class DesktopPet(QLabel):
     """桌寵主視窗：一個置頂透明、播放 GIF 的 QLabel"""
 
@@ -121,6 +124,7 @@ class DesktopPet(QLabel):
         self._asset_path = os.path.join(self._resource_path, 'assets')
         self._config_dir = os.path.join(self._data_dir, 'config')
         os.makedirs(self._config_dir, exist_ok=True)
+        # [AI-NOTE][2.4 檢查] 日誌路徑分散：AI 請求錯誤寫入專案根目錄 ERROR.TXT，但程式末尾 _excepthook 寫入 src/錯誤日誌.txt，建議後續統一
         self._error_log_path = os.path.join(self._data_dir, 'ERROR.TXT')
 
         icon_path = os.path.join(self._asset_path, 'favicon.ico')
@@ -198,6 +202,7 @@ class DesktopPet(QLabel):
             self.move_to_corner()
         self._refresh_input_counter_strip()
 
+    # [AI-NOTE][功能區塊] 輸入計數與 50 次插圖獎勵流程：累計次數、刷新底部計數條、達門檻切連續繪製 GIF 並彈出隨機插圖 5 秒，支援開關與跟隨移動
     def record_input_event(self):
         """只增加輸入次數，不接觸鍵值、滑鼠座標或按鍵種類。"""
         self.input_count, reward_due = advance_input_count(self.input_count)
@@ -263,6 +268,7 @@ class DesktopPet(QLabel):
         super().moveEvent(event)
         self._refresh_input_counter_strip()
 
+    # [AI-NOTE][功能區塊] 座標偏移與個人設定持久化：讀寫 config/座標配置.json 與 config/設定.json（位置、縮放、雙擊動作）
     def load_offsets(self):
         """載入座標配置（每個 GIF 的繪製偏移）"""
         if os.path.exists(self.config_file):
@@ -288,6 +294,7 @@ class DesktopPet(QLabel):
         with open(self.settings_file, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
 
+    # [AI-NOTE][功能區塊] Windows 開機自啟管理：讀寫登錄檔 HKCU\...\Run 的「小蕾米AI助理」鍵值
     def _check_autostart(self):
         """檢查是否已設定開機自啟"""
         if not sys.platform.startswith('win'):
@@ -313,6 +320,7 @@ class DesktopPet(QLabel):
                     r'Software\Microsoft\Windows\CurrentVersion\Run',
                     0, winreg.KEY_SET_VALUE) as key:
                 if enable:
+                    # [AI-NOTE][2.4 檢查] 原始碼模式開機自啟不完整：非 exe 凍結模式下只寫入 sys.executable（python.exe），未附帶 src/pet.py 腳本路徑
                     if getattr(sys, 'frozen', False):
                         exe = os.path.abspath(sys.argv[0])
                     else:
@@ -340,6 +348,7 @@ class DesktopPet(QLabel):
             box.setText('已%s開機自啟' % ('開啟' if self._autostart else '關閉'))
             box.exec()
 
+    # [AI-NOTE][功能區塊] 視窗重置、雙擊動作設定與角落定位
     def reset_position_and_size(self):
         """重置位置和大小到預設"""
         self.scale_factor = 1
@@ -359,6 +368,7 @@ class DesktopPet(QLabel):
         y = screen.height() - self.height() - 100
         self.move(x, y)
 
+    # [AI-NOTE][功能區塊] GIF 幀渲染與滾輪縮放：套用每張 GIF 像素偏移、建立透明邊距畫布並依 scale_factor（0.5x~2.0x）平滑縮放
     def update_frame(self, frame_number):
         """更新每一幀：應用座標偏移並縮放"""
         current_frame = self.movie.currentPixmap()
@@ -403,6 +413,7 @@ class DesktopPet(QLabel):
         self.update_frame(self.movie.currentFrameNumber())
         event.accept()
 
+    # [AI-NOTE][功能區塊] AI 設定載入與多層備援：依序讀取 config/AI配置.json、開發模式上層目錄 ../AI配置.json、範本檔與內建範本
     def load_ai_config(self):
         """載入 AI 配置，缺失時優先用 AI配置.json.example 生成，否則用內建模板"""
         path = os.path.join(self._config_dir, AI_CONFIG_FILE)
@@ -431,6 +442,7 @@ class DesktopPet(QLabel):
         if not os.path.exists(path):
             for base in (self._config_dir,
                          os.path.join(self._resource_path, 'config')):
+                # [AI-NOTE][2.4 檢查] 範本檔副檔名不一致：程式與文件皆尋找 config/AI配置.json.example，但目前實體檔名為 config/AI配置.json.example.txt，會導致此處略過而退回內建範本
                 example = os.path.join(base, AI_CONFIG_FILE + '.example')
                 if os.path.exists(example):
                     try:
@@ -448,6 +460,7 @@ class DesktopPet(QLabel):
             return cfg
         return cfg
 
+    # [AI-NOTE][功能區塊] 使用者性別與稱謂管理：讀寫 config/使用者.json、動態拼接系統提示詞稱謂，並於首次顯示時彈窗詢問
     def _load_gender(self):
         """讀取使用者性別，未設定返回 None"""
         try:
@@ -499,6 +512,7 @@ class DesktopPet(QLabel):
         if self.gender is None:
             QTimer.singleShot(0, self._ask_gender)
 
+    # [AI-NOTE][功能區塊] 子視窗單例開啟與 AI 視覺回饋：管理聊天／提醒視窗、AI 思考表情切換與桌寵上方短氣泡
     def open_chat(self):
         """開啟/聚焦 AI 聊天視窗"""
         if self.chat_window is not None:
@@ -508,6 +522,7 @@ class DesktopPet(QLabel):
             return
         self.ai_config = self.load_ai_config()
         if not self.ai_config.get('api_key'):
+            # [AI-NOTE][2.4 檢查] 殘留舊版文案：下方彈窗仍提示「任意 OpenAI 相容介面」，實際已改為 Gemini 原生 API
             QMessageBox.information(self, 'AI 未配置',
                                     '請先編輯程式目錄下 config/AI配置.json，\n'
                                     '填入 api_key 和 base_url（任意 OpenAI 相容介面）後重試。')
@@ -554,6 +569,7 @@ class DesktopPet(QLabel):
         start_pos = QPoint(pos.x() + 20, pos.y() - 90)
         self._bubble = SpeechBubble(text, start_pos, on_click=self.open_chat)
 
+    # [AI-NOTE][功能區塊] 滑鼠互動狀態機：處理左鍵拖曳移動（切期待表情）、單擊隨機表情（2 秒恢復）、雙擊切換自選動作與右鍵選單
     def recover_from_click(self):
         """單擊互動後恢復"""
         self.switch_to_gif(0)
@@ -612,6 +628,7 @@ class DesktopPet(QLabel):
                 self.switch_to_gif(self.double_click_index)
             event.accept()
 
+    # [AI-NOTE][功能區塊] 右鍵選單建構、安全退出與 GIF 切換：組裝全部功能與開關、退出時釋放監聽器與子視窗並存檔
     def show_context_menu(self, position):
         """顯示右鍵選單"""
         menu = QMenu(self)
@@ -688,12 +705,14 @@ class DesktopPet(QLabel):
             self.adjustSize()
 
 
+# [AI-NOTE][功能區塊] 程式進入點與全域例外記錄：註冊 excepthook 攔截未捕獲異常並啟動 PyQt6 主事件迴圈
 if __name__ == '__main__':
     def _excepthook(tp, val, tb):
         # Ctrl+C 正常停止程式，不當作錯誤記錄
         if tp is KeyboardInterrupt:
             return
         try:
+            # [AI-NOTE][2.4 檢查] 日誌路徑分散：此處以 __file__ 目錄定位會寫入 src/錯誤日誌.txt，與根目錄 ERROR.TXT 位置不一致
             log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '錯誤日誌.txt')
             with open(log_path, 'a', encoding='utf-8') as f:
                 f.write('\n[%s]\n' % time.strftime('%Y-%m-%d %H:%M:%S'))

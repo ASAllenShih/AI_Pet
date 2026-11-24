@@ -7,9 +7,11 @@ import os
 import time
 import tempfile
 
+# [AI-NOTE][功能區塊] 測試環境路徑設定：將專案 src/ 加入 sys.path 以便匯入主程式模組
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_PROJECT_ROOT, 'src'))
 
+# [AI-NOTE][功能區塊] 無頭（Headless）PyQt6 Mock 層：模擬 QtWidgets／QtCore／QtGui 類別與訊號，使邏輯測試無需 GUI 顯示器即可執行
 # ---------- 構造假的 PyQt5 模組 ----------
 class Signal:
     def __init__(self): self.slots = []
@@ -347,6 +349,7 @@ class _Qt:
 class _QtModule:
     Qt = _QtConsts()
 
+# [AI-NOTE][功能區塊] 注入假 PyQt6 子模組至 sys.modules 並匯入目標模組 pet
 def _build_pkg(name):
     pkg = types.ModuleType(name)
     sys.modules[name] = pkg
@@ -379,6 +382,7 @@ setattr(qg, 'QActionGroup', QActionGroup)
 
 import pet
 
+# [AI-NOTE][功能區塊] 基礎初始化與設定檔讀寫測試：驗證 GIF 數量、預設狀態、座標偏移、設定檔與 Gemini 範本欄位
 # ---------- 邏輯測試 ----------
 ok = True
 
@@ -429,6 +433,7 @@ check('預設提示詞支援繁體中文與英文',
     '繁體中文回答' in pet.AI_CONFIG_TEMPLATE['system_prompt']
     and '英文回答' in pet.AI_CONFIG_TEMPLATE['system_prompt'])
 
+# [AI-NOTE][功能區塊] 輸入計數、插圖獎勵與 InputMonitor 測試：驗證 50 次門檻、GIF 切換與還原，以及僅統計按下事件
 _input_count = 0
 for _ in range(49):
     _input_count, _reward_due = pet.advance_input_count(_input_count)
@@ -480,6 +485,7 @@ _monitor._on_mouse_click(123, 456, 'left-button', False)
 _monitor._on_mouse_click(123, 456, 'left-button', True)
 check('輸入監聽只計算按下事件', _signal.count == 2)
 
+# [AI-NOTE][功能區塊] 上層目錄 API 設定備援與 ERROR.TXT 脫敏日誌測試：驗證原始碼上層讀取與金鑰遮蔽
 with tempfile.TemporaryDirectory() as temp_dir:
     parent_config_path = os.path.join(temp_dir, pet.AI_CONFIG_FILE)
     nested_source_dir = os.path.join(temp_dir, '-')
@@ -514,6 +520,7 @@ with tempfile.TemporaryDirectory() as temp_dir:
         check('AI 錯誤記錄會遮蔽 API 金鑰',
               'dummy-test-key' not in error_log and '[REDACTED]' in error_log)
 
+# [AI-NOTE][功能區塊] Gemini 原生 API 請求與回應模擬測試：替換 urlopen 驗證端點 URL、角色映射、圖片 inlineData、逾時與回應解析
 import ai as ai_module
 
 _original_urlopen = ai_module.urllib.request.urlopen
@@ -562,6 +569,7 @@ check('Gemini 請求轉換 base64 圖片格式',
 check('Gemini 請求逾時採用正常專案設定', _timeout == 60)
 check('Gemini 回覆解析成功', _reply == [('Gemini 回覆', '')])
 
+# [AI-NOTE][功能區塊] 稱謂提示詞、歷史裁剪、短氣泡、圖片題與思考表情測試
 # ============ 使用者性別與稱謂 ============
 _gender_file = os.path.join(p._config_dir, pet.GENDER_FILE)
 _gender_backup = None
@@ -643,6 +651,7 @@ check('再次思考切到 思考.gif(2)', p.current_gif_index == 2)
 p.set_thinking(False)
 check('思考結束恢復之前的表情', p.current_gif_index == 1)
 
+# [AI-NOTE][功能區塊] 鬧鐘與倒計時排程測試：驗證單次／重複觸發、防同日重複、刪除、視窗開關與已銷毀彈窗安全跳過
 # ============ 定時提醒（鬧鐘 / 倒計時） ============
 mgr = p.alarm_manager
 mgr._sound_enabled = False  # 測試時不出聲

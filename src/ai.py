@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """AI 聊天邏輯：後臺請求執行緒 + 訊息歷史裁剪"""
 import datetime
+# [AI-NOTE][2.4 檢查] 未使用匯入：本檔案未呼叫 base64（圖片編碼已於 src/chat.py 完成），後續整理時可安全移除
 import base64
 import json
 import os
@@ -11,6 +12,7 @@ import urllib.parse
 import urllib.request
 from PyQt6.QtCore import QThread, pyqtSignal
 
+# [AI-NOTE][功能區塊] API 逾時設定與對話歷史裁剪：保留首筆 system 提示詞並截留最近 max_history 筆訊息
 REQUEST_TIMEOUT_SECONDS = 60
 
 
@@ -21,6 +23,7 @@ def trim_history(history, max_history):
     return [history[0]] + history[1:][-max_history:]
 
 
+# [AI-NOTE][功能區塊] Gemini 背景請求執行緒（AIWorker）：在 QThread 中呼叫原生 generateContent API 並透過 finished 訊號回傳結果
 class AIWorker(QThread):
     """後臺執行緒呼叫 Gemini generateContent API，避免阻塞介面"""
     finished = pyqtSignal(str, str)
@@ -31,6 +34,7 @@ class AIWorker(QThread):
         self._api_key = api_key
         self._model = model
         self._messages = messages
+        # [AI-NOTE][2.4 檢查] 日誌路徑備援：未傳入 log_path 時預設寫入 src/ERROR.TXT；由 DesktopPet 建立時會覆寫為專案根目錄 ERROR.TXT
         self._log_path = log_path or os.path.join(
             os.path.dirname(os.path.abspath(__file__)), 'ERROR.TXT')
 
@@ -57,6 +61,7 @@ class AIWorker(QThread):
             self._write_error_log(e)
             self.finished.emit('', '{}'.format(e))
 
+    # [AI-NOTE][功能區塊] 請求格式轉換：將內部 OpenAI 風格訊息與 Base64 圖片轉為 Gemini 原生 contents／systemInstruction／inlineData 格式
     @staticmethod
     def _build_payload(messages):
         """將聊天訊息與 OpenAI 格式圖片轉為 Gemini 原生內容格式"""
@@ -100,6 +105,7 @@ class AIWorker(QThread):
             payload['systemInstruction'] = {'parts': [{'text': '\n'.join(system_parts)}]}
         return payload
 
+    # [AI-NOTE][功能區塊] 錯誤診斷與個資脫敏記錄：追加請求錯誤詳情至 ERROR.TXT，並遮蔽 API 金鑰與 URL 查詢字串
     def _write_error_log(self, error):
         """追加 AI 請求錯誤診斷，不記錄對話內容或 API 金鑰"""
         parsed_url = urllib.parse.urlsplit(getattr(self, '_url', self._base_url))

@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (QWidget, QLabel, QGraphicsOpacityEffect, QScrollAre
 from ai import trim_history, AIWorker
 
 
+# [AI-NOTE][功能區塊] 桌寵回覆短氣泡（SpeechBubble）：於桌寵上方顯示短訊，含淡入上浮→停留 6 秒→淡出動畫，左鍵點擊可開啟聊天視窗
 class SpeechBubble(QWidget):
     """AI 回覆短氣泡：在桌寵上方短暫顯示，點選可開啟聊天視窗"""
 
@@ -85,6 +86,8 @@ class SpeechBubble(QWidget):
         event.accept()
 
 
+# [AI-NOTE][功能區塊] AI 聊天主視窗（AIChatWindow）：建立可捲動對話區、圖片附加、輸入框與傳送列
+# [AI-NOTE][2.4 檢查] 殘留舊版描述：下方類別 docstring 仍寫「呼叫 OpenAI 相容介面」，實際已由 src/ai.py 改為 Gemini 原生 generateContent API
 class AIChatWindow(QWidget):
     """AI 聊天視窗：訊息列表 + 輸入框（呼叫 OpenAI 相容介面）"""
 
@@ -138,6 +141,7 @@ class AIChatWindow(QWidget):
         self._pending_image = None
         self._add_message('assistant', '你好呀～我是小蕾米，學習、工作、生活的問題都可以問我！')
 
+    # [AI-NOTE][功能區塊] 圖片附加與多模態訊息建構：開啟檔案選取器推斷 MIME、將圖片轉 Base64 Data URL，並渲染對話氣泡
     def attach_image(self):
         """選擇一張題目圖片附加到下次傳送"""
         path, _ = QFileDialog.getOpenFileName(self, '選擇題目圖片', '',
@@ -176,6 +180,7 @@ class AIChatWindow(QWidget):
         self._messages_layout.insertWidget(self._messages_layout.count() - 1, label)
         self._scroll.ensureWidgetVisible(label)
 
+    # [AI-NOTE][功能區塊] 訊息送出與背景回覆回呼：驗證金鑰與忙碌鎖、裁剪歷史、啟動 AIWorker 並切換桌寵思考狀態與彈出短氣泡
     def send(self):
         text = self._input.text().strip()
         if not text and not self._pending_image:

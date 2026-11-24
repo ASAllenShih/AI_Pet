@@ -9,12 +9,14 @@ from PyQt6.QtWidgets import (QApplication, QWidget, QLabel, QPushButton,
                              QLineEdit, QCheckBox, QSpinBox, QTimeEdit,
                              QVBoxLayout, QHBoxLayout, QScrollArea)
 
+# [AI-NOTE][功能區塊] Windows 提示音相容匯入：非 Windows 環境退回 None 靜默略過
 try:
     import winsound
 except ImportError:
     winsound = None
 
 
+# [AI-NOTE][功能區塊] 到點提醒彈窗（AlarmPopup）：無邊框置頂粉紅圓角視窗，關閉時自動銷毀（WA_DeleteOnClose）
 class AlarmPopup(QWidget):
     """到點提醒彈窗：置頂顯示鬧鐘內容，點選按鈕關閉"""
 
@@ -50,6 +52,7 @@ class AlarmPopup(QWidget):
         layout.addWidget(ok_btn)
 
 
+# [AI-NOTE][功能區塊] 鬧鐘／倒計時管理器（AlarmManager）：負責 config/鬧鐘配置.json 讀寫與每秒背景排程檢查
 class AlarmManager(QObject):
     """鬧鐘/倒計時管理器：每秒檢查一次，到點彈窗提醒並播放提示音"""
 
@@ -64,6 +67,7 @@ class AlarmManager(QObject):
         self._tick_timer.timeout.connect(self._tick)
         self._tick_timer.start(1000)
 
+    # [AI-NOTE][功能區塊] 提醒資料持久化與 CRUD：載入、儲存未完成提醒，以及新增鬧鐘／倒計時與刪除
     def load(self):
         if os.path.exists(self.file):
             try:
@@ -101,6 +105,7 @@ class AlarmManager(QObject):
         self.alarms = [a for a in self.alarms if a['id'] != alarm_id]
         self.save()
 
+    # [AI-NOTE][功能區塊] 每秒排程與觸發邏輯：比對鬧鐘時分（防同日重複）並遞減倒數秒數，到點彈窗播音並安全清理已銷毀彈窗
     def _tick(self):
         now = time.localtime()
         today = time.strftime('%Y-%m-%d', now)
@@ -162,6 +167,7 @@ class AlarmManager(QObject):
         self._popups = keep
 
 
+# [AI-NOTE][功能區塊] 定時提醒設定視窗（AlarmWindow）：建構鬧鐘輸入列、倒計時輸入列與可捲動進行中提醒清單
 class AlarmWindow(QWidget):
     """定時提醒視窗：支援多個鬧鐘和倒計時"""
 
@@ -237,6 +243,7 @@ class AlarmWindow(QWidget):
         self._refresh_timer.timeout.connect(self.update_countdowns)
         self._refresh_timer.start(1000)
 
+    # [AI-NOTE][功能區塊] 提醒清單互動與即時刷新：處理新增／刪除事件、格式化顯示文字與每秒更新倒計時剩餘時間
     def add_clock(self):
         t = self._time_edit.time()
         self._mgr.add_clock(self._alarm_name.text(),
