@@ -22,7 +22,7 @@ from PyQt6.QtWidgets import (
 from ai import AIWorker, trim_history
 
 
-# [AI-NOTE][功能區塊] 桌寵回覆短氣泡（SpeechBubble）：於桌寵上方顯示短訊，含淡入上浮→停留 6 秒→淡出動畫，左鍵點擊可開啟聊天視窗
+# [AI-NOTE][功能區塊] 桌寵回覆短氣泡（SpeechBubble）：於桌寵右上方顯示可自訂配色的短訊（預設白底），支援自訂停留時間、即時換色、淡入淡出與點擊回呼
 class SpeechBubble(QWidget):
     """AI 回覆短氣泡：在桌寵上方短暫顯示，點選可開啟聊天視窗"""
 
@@ -121,7 +121,6 @@ class SpeechBubble(QWidget):
 
 
 # [AI-NOTE][功能區塊] AI 聊天主視窗（AIChatWindow）：建立可捲動對話區、圖片附加、輸入框與傳送列
-# [AI-NOTE][2.4 檢查] 殘留舊版描述：下方類別 docstring 仍寫「呼叫 OpenAI 相容介面」，實際已由 src/ai.py 改為 Gemini 原生 generateContent API
 class AIChatWindow(QWidget):
     """AI 聊天視窗：訊息列表 + 輸入框（呼叫 Gemini 相容介面）"""
 

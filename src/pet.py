@@ -16,19 +16,21 @@
     左鍵單擊  = 隨機表情互動（2 秒後恢復）
     左鍵雙擊  = 切換待機與自選動作
     滑鼠滾輪  = 縮放（0.5x ~ 2x）
-    右鍵選單  = 聊天 / 定時提醒 / 重置位置和大小 / 開機自啟 / 雙擊動作 / 稱謂設定 / 退出
+    右鍵選單  = 聊天 / 定時提醒 / 設定（配色／雙擊動作／稱呼／開機自啟／輸入計數／剪貼簿轉譯／重置位置大小） / 退出
 
 AI 聊天：
     在程式目錄 config/AI配置.json 中填入 AI api_key，
-    右鍵選單點"和照顧員聊天"即可開聊；收到回覆時桌寵上方會彈出短氣泡，
+    右鍵選單點"和照顧員聊天"即可開聊；收到回覆時桌寵右上方會彈出短氣泡，
     點氣泡可開啟完整聊天視窗。
 
 模組結構：
-    src/constants.py  常量配置（GIF 列表、AI 配置模板）
-    src/ai.py         AI 後臺請求執行緒 + 訊息歷史裁剪
-    src/chat.py       AI 聊天（短氣泡 + 聊天視窗）
-    src/alarm.py      定時提醒（鬧鐘 + 倒計時）
-    src/pet.py        桌寵主視窗（本檔案）
+    src/constants.py        常量配置（GIF 列表、AI 配置模板）
+    src/ai.py               AI 後臺請求執行緒 + 訊息歷史裁剪
+    src/chat.py             AI 聊天（短氣泡 + 聊天視窗）
+    src/alarm.py            定時提醒（鬧鐘 + 倒計時）
+    src/clipboard_hex.py    剪貼簿網址／十六進制自動轉譯監聽器
+    src/settings_window.py  桌寵設定面板（主題配色 + 原右鍵設定項）
+    src/pet.py              桌寵主視窗（本檔案）
 """
 
 import glob
@@ -45,7 +47,7 @@ import traceback
 if sys.platform.startswith("win"):
     import winreg
 from PyQt6.QtCore import QObject, QPoint, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QActionGroup, QIcon, QMovie, QPainter, QPixmap
+from PyQt6.QtGui import QAction, QIcon, QMovie, QPainter, QPixmap
 from PyQt6.QtWidgets import QApplication, QLabel, QMenu, QMessageBox, QWidget
 
 from ai import AIWorker, trim_history
@@ -118,6 +120,7 @@ class InputMonitor:
             self._mouse_listener = None
 
 
+# [AI-NOTE][功能區塊] 思考／驚訝符號底色徽章與計數膠囊（CounterStrip）：定義符號底色區域並以透明容器＋圓角 QLabel 同步主題配色
 # 觸發 思考(2) / 驚訝(4) 時，在「?」與「!!」符號後方畫上與對話框同步的圓角底色
 # 格式: (x, y, w, h, 圓角半徑)，座標對應 400x400 原圖
 # （若你偏好「整隻角色背後」都有底色，把兩組都改成 (70, 30, 260, 345, 24) 即可）
@@ -174,7 +177,7 @@ class CounterStrip(QWidget):
         self.setFixedSize(w, h)
 
 
-# [AI-NOTE][功能區塊] 桌寵主視窗（DesktopPet）：初始化資源／設定路徑、透明置頂視窗、輸入計數條、鬧鐘管理器與預設 GIF 播放
+# [AI-NOTE][功能區塊] 桌寵主視窗（DesktopPet）：初始化資源／設定路徑、透明置頂視窗、計數膠囊、鬧鐘與剪貼簿監聽器及預設 GIF 播放
 class DesktopPet(QLabel):
     """桌寵主視窗：一個置頂透明、播放 GIF 的 QLabel"""
 
@@ -213,10 +216,10 @@ class DesktopPet(QLabel):
         self.offsets = self.load_offsets()
         self.settings_file = os.path.join(self._config_dir, "設定.json")
         self.clipboard_hex_enabled = False
-        self.load_settings()
         self.bubble_bg_color = "#ffffff"
         self.bubble_border_color = "#cccccc"
         self.bubble_text_color = "#000000"
+        self.load_settings()
         self.gender_file = os.path.join(self._config_dir, GENDER_FILE)
         self.gender = self._load_gender()
         self.scale_factor = 1.0
@@ -254,6 +257,9 @@ class DesktopPet(QLabel):
         self.chat_window = None
         self._bubble = None
         self.alarm_window = None
+        if not (0 <= self.double_click_index < len(self.gif_files)):
+            self.double_click_index = 0
+        self.settings_window = None
         self.alarm_manager = AlarmManager(self)
         self._clipboard_watcher = ClipboardHexWatcher(self)
         self._clipboard_watcher.decoded_ready.connect(self._on_clipboard_hex_decoded)
@@ -281,7 +287,7 @@ class DesktopPet(QLabel):
         self._input_counter_strip.move(strip_x, strip_y)
         self._input_counter_strip.show()
 
-    # [AI-NOTE][功能區塊] 輸入計數與 50 次插圖獎勵流程：累計次數、刷新底部計數條、達門檻切連續繪製 GIF 並彈出隨機插圖 5 秒，支援開關與跟隨移動
+    # [AI-NOTE][功能區塊] 輸入計數與 50 次插圖獎勵流程：累計次數、刷新底部計數膠囊、達門檻切端茶 GIF 並彈出隨機插圖 5 秒，支援開關與跟隨移動
     def record_input_event(self):
         """只增加輸入次數，不接觸鍵值、滑鼠座標或按鍵種類。"""
         self.input_count, reward_due = advance_input_count(self.input_count)
@@ -290,7 +296,7 @@ class DesktopPet(QLabel):
             self.show_input_illustration()
 
     def show_input_illustration(self):
-        """每 50 次輸入播放繪圖動作並從 pics 隨機顯示一張插圖。"""
+        """每 50 次輸入播放端茶動作並從 pics 隨機顯示一張插圖。"""
         pics_dir = os.path.join(self._asset_path, "pics")
         image_paths = glob.glob(os.path.join(pics_dir, "*.png"))
         if not image_paths:
@@ -345,7 +351,7 @@ class DesktopPet(QLabel):
         super().moveEvent(event)
         self._refresh_input_counter_strip()
 
-    # [AI-NOTE][功能區塊] 座標偏移與個人設定持久化：讀寫 config/座標配置.json 與 config/設定.json（位置、縮放、雙擊動作）
+    # [AI-NOTE][功能區塊] 座標偏移與個人設定持久化：讀寫 config/座標配置.json 與 config/設定.json（位置、縮放、雙擊動作、剪貼簿轉譯與主題配色）
     def load_offsets(self):
         """載入座標配置（每個 GIF 的繪製偏移）"""
         if os.path.exists(self.config_file):
@@ -362,6 +368,9 @@ class DesktopPet(QLabel):
             self._saved_scale = data.get("scale", 1)
             self._saved_double_click = int(data.get("double_click", 0))
             self.clipboard_hex_enabled = bool(data.get("clipboard_hex_enabled", False))
+            self.bubble_bg_color = str(data.get("bubble_bg_color", "#ffffff"))
+            self.bubble_border_color = str(data.get("bubble_border_color", "#cccccc"))
+            self.bubble_text_color = str(data.get("bubble_text_color", "#000000"))
         self._autostart = self._check_autostart()
 
     def save_settings(self):
@@ -373,6 +382,9 @@ class DesktopPet(QLabel):
             "scale": self.scale_factor,
             "double_click": self.double_click_index,
             "clipboard_hex_enabled": self.clipboard_hex_enabled,
+            "bubble_bg_color": self.bubble_bg_color,
+            "bubble_border_color": self.bubble_border_color,
+            "bubble_text_color": self.bubble_text_color,
         }
         with open(self.settings_file, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
@@ -455,7 +467,7 @@ class DesktopPet(QLabel):
         y = screen.height() - self.height() - 100
         self.move(x, y)
 
-    # [AI-NOTE][功能區塊] GIF 幀渲染與滾輪縮放：套用每張 GIF 像素偏移、建立透明邊距畫布並依 scale_factor（0.5x~2.0x）平滑縮放
+    # [AI-NOTE][功能區塊] GIF 幀渲染與滾輪縮放：繪製思考／驚訝同步底色徽章、套用每張 GIF 像素偏移並依 scale_factor（0.5x~2.0x）平滑縮放
     def update_frame(self, frame_number):
         """更新每一幀：應用座標偏移並縮放"""
         current_frame = self.movie.currentPixmap()
@@ -616,7 +628,7 @@ class DesktopPet(QLabel):
         if self.gender is None:
             QTimer.singleShot(0, self._ask_gender)
 
-    # [AI-NOTE][功能區塊] 子視窗單例開啟與 AI 視覺回饋：管理聊天／提醒視窗、AI 思考表情切換與桌寵上方短氣泡
+    # [AI-NOTE][功能區塊] 子視窗單例開啟、主題配色同步與多螢幕短氣泡：管理聊天／提醒／設定視窗、AI 思考表情、主題配色同步與多螢幕氣泡定位
     def open_chat(self):
         """開啟/聚焦 AI 聊天視窗"""
         if self.chat_window is not None:
@@ -626,7 +638,6 @@ class DesktopPet(QLabel):
             return
         self.ai_config = self.load_ai_config()
         if not self.ai_config.get("api_key"):
-            # [AI-NOTE][2.4 檢查] 殘留舊版文案：下方彈窗仍提示「任意 OpenAI 相容介面」，實際已改為 Gemini 原生 API
             QMessageBox.information(
                 self,
                 "AI 未配置",
@@ -649,6 +660,19 @@ class DesktopPet(QLabel):
         self.alarm_window = AlarmWindow(self)
         self.alarm_window.show()
 
+    def open_settings_window(self):
+        """開啟/聚焦設定視窗（延遲匯入，不影響 test_logic.py 的 mock）"""
+        if self.settings_window is not None:
+            self.settings_window.sync_from_pet()
+            self.settings_window.show()
+            self.settings_window.raise_()
+            self.settings_window.activateWindow()
+            return
+        from settings_window import SettingsWindow
+
+        self.settings_window = SettingsWindow(self)
+        self.settings_window.show()
+
     def set_thinking(self, thinking):
         """AI 請求進行中切到思考表情，結束後恢復"""
         self._busy_thinking = thinking
@@ -662,8 +686,8 @@ class DesktopPet(QLabel):
         elif self.current_gif_index == 2:
             self.switch_to_gif(self._pre_think_index)
 
-    def set_bubble_colors(self, bg_color, border_color, text_color):
-        """統一更新對話框、計數器與思考/驚訝底色（階段 ④ 設定面板直接呼叫這個）"""
+    def set_bubble_colors(self, bg_color, border_color, text_color, preview=True):
+        """統一更新對話框、計數器與思考/驚訝底色並存檔"""
         self.bubble_bg_color = bg_color
         self.bubble_border_color = border_color
         self.bubble_text_color = text_color
@@ -677,6 +701,9 @@ class DesktopPet(QLabel):
                 pass
         if hasattr(self, "movie"):
             self.update_frame(self.movie.currentFrameNumber())
+        self.save_settings()
+        if preview:
+            self.show_bubble("配色已更新囉～", hold_ms=3000)
 
     def _get_current_screen_bounds(self):
         """取得桌寵目前所在螢幕的可見範圍 (left, top, right, bottom)，支援副螢幕並相容 test_logic"""
@@ -748,8 +775,9 @@ class DesktopPet(QLabel):
         bubble.move(pos)
         self._bubble = bubble
 
+    # [AI-NOTE][功能區塊] 剪貼簿亂碼轉譯開關與回呼：切換監聽器並將譯文顯示於氣泡，點擊氣泡可複製完整譯文
     def toggle_clipboard_hex(self, enabled):
-        """開關剪貼簿網址／十六進制自動轉譯（階段 ④ 設定面板也會直接呼叫）"""
+        """開關剪貼簿網址／十六進制自動轉譯（供設定面板同步呼叫）"""
         self.clipboard_hex_enabled = bool(enabled)
         if self.clipboard_hex_enabled:
             self._clipboard_watcher.start()
@@ -769,7 +797,7 @@ class DesktopPet(QLabel):
             hold_ms=8000,
         )
 
-    # [AI-NOTE][功能區塊] 滑鼠互動狀態機：處理左鍵拖曳移動（切期待表情）、單擊隨機表情（2 秒恢復）、雙擊切換自選動作與右鍵選單
+    # [AI-NOTE][功能區塊] 滑鼠互動狀態機：處理左鍵拖曳移動（切驚訝表情）、單擊隨機表情（2 秒恢復）、雙擊切換自選動作與右鍵選單
     def recover_from_click(self):
         """單擊互動後恢復"""
         self.switch_to_gif(0)
@@ -830,7 +858,7 @@ class DesktopPet(QLabel):
                 self.switch_to_gif(self.double_click_index)
             event.accept()
 
-    # [AI-NOTE][功能區塊] 右鍵選單建構、安全退出與 GIF 切換：組裝全部功能與開關、退出時釋放監聽器與子視窗並存檔
+    # [AI-NOTE][功能區塊] 右鍵選單建構、安全退出與 GIF 切換：提供聊天／提醒／設定／退出入口，退出時釋放監聽器與各子視窗並存檔
     def show_context_menu(self, position):
         """顯示右鍵選單"""
         menu = QMenu(self)
@@ -842,47 +870,9 @@ class DesktopPet(QLabel):
         alarm_action.triggered.connect(self.open_alarm_window)
         menu.addAction(alarm_action)
         menu.addSeparator()
-        reset_action = QAction("重置位置和大小", self)
-        reset_action.triggered.connect(self.reset_position_and_size)
-        menu.addAction(reset_action)
-        menu.addSeparator()
-        autostart_action = QAction("開機自啟", self)
-        autostart_action.setCheckable(True)
-        autostart_action.setChecked(self._autostart)
-        autostart_action.triggered.connect(self.toggle_autostart)
-        if not sys.platform.startswith("win"):
-            autostart_action.setEnabled(False)
-        menu.addAction(autostart_action)
-        menu.addSeparator()
-        dbl_menu = QMenu("🖱 雙擊動作", menu)
-        dbl_group = QActionGroup(self)
-        dbl_group.setExclusive(True)
-        for i, name in enumerate(GIF_NAMES):
-            act = QAction(name.replace(".gif", ""), self)
-            act.setCheckable(True)
-            act.setChecked(i == self.double_click_index)
-            act.triggered.connect(
-                lambda checked, idx=i: self.set_double_click_action(idx)
-            )
-            dbl_group.addAction(act)
-            dbl_menu.addAction(act)
-        menu.addMenu(dbl_menu)
-        menu.addSeparator()
-        gender_action = QAction("✏️ 更換稱呼（性別）", self)
-        gender_action.triggered.connect(self._ask_gender)
-        menu.addAction(gender_action)
-        menu.addSeparator()
-        input_action = QAction("輸入計數與插圖（只計次）", self)
-        input_action.setCheckable(True)
-        input_action.setChecked(self._input_monitor_enabled)
-        input_action.triggered.connect(self.toggle_input_monitoring)
-        menu.addAction(input_action)
-        menu.addSeparator()
-        hex_action = QAction("📋 剪貼簿亂碼轉譯", self)
-        hex_action.setCheckable(True)
-        hex_action.setChecked(self.clipboard_hex_enabled)
-        hex_action.triggered.connect(self.toggle_clipboard_hex)
-        menu.addAction(hex_action)
+        settings_action = QAction("⚙️ 設定", self)
+        settings_action.triggered.connect(self.open_settings_window)
+        menu.addAction(settings_action)
         menu.addSeparator()
         quit_action = QAction("退出", self)
         quit_action.triggered.connect(self.do_quit)
@@ -901,6 +891,8 @@ class DesktopPet(QLabel):
             self.chat_window.close()
         if self.alarm_window is not None:
             self.alarm_window.close()
+        if self.settings_window is not None:
+            self.settings_window.close()
         self.save_settings()
         QApplication.quit()
 

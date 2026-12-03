@@ -8,6 +8,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QApplication
 
 # ============ 1. 純邏輯層（不依賴 Qt，方便單獨寫單元測試） ============
+# [AI-NOTE][功能區塊] 剪貼簿純邏輯解碼層：優先以 urllib.parse.unquote 解碼 URL %XX 編碼，再嘗試純十六進制／0x／\x UTF-8 轉譯並排除純數字誤判
 
 _PCT_HEX_RE = re.compile(r"%[0-9a-fA-F]{2}")
 _HEX_TOKEN_RE = re.compile(r"^(?:(?:0x|\\x)?[0-9a-fA-F]{2}[\s,:-]*)+$")
@@ -51,6 +52,7 @@ def decode_hex_text(raw: str) -> str | None:
 # ============ 2. Qt 監聽元件（以 Signal 解耦主視窗） ============
 
 
+# [AI-NOTE][功能區塊] 剪貼簿監聽元件（ClipboardHexWatcher）：透過 QApplication.clipboard().dataChanged 發出轉譯訊號，寫回時防自我觸發
 class ClipboardHexWatcher(QObject):
     """監聽系統剪貼簿變動，轉譯成功時發出 decoded_ready(原文, 譯文)"""
 
