@@ -51,6 +51,7 @@ from PyQt6.QtWidgets import QApplication, QLabel, QMenu, QMessageBox, QWidget
 from ai import AIWorker, trim_history
 from alarm import AlarmManager, AlarmPopup, AlarmWindow
 from chat import AIChatWindow, SpeechBubble
+from clipboard_hex import ClipboardHexWatcher
 from constants import (
     AI_CONFIG_FILE,
     AI_CONFIG_TEMPLATE,
@@ -211,6 +212,7 @@ class DesktopPet(QLabel):
         self.config_file = os.path.join(self._config_dir, "座標配置.json")
         self.offsets = self.load_offsets()
         self.settings_file = os.path.join(self._config_dir, "設定.json")
+        self.clipboard_hex_enabled = False
         self.load_settings()
         self.bubble_bg_color = "#ffffff"
         self.bubble_border_color = "#cccccc"
@@ -253,6 +255,10 @@ class DesktopPet(QLabel):
         self._bubble = None
         self.alarm_window = None
         self.alarm_manager = AlarmManager(self)
+        self._clipboard_watcher = ClipboardHexWatcher(self)
+        self._clipboard_watcher.decoded_ready.connect(self._on_clipboard_hex_decoded)
+        if self.clipboard_hex_enabled:
+            self._clipboard_watcher.start()
         self.movie = QMovie(self.gif_files[self.current_gif_index])
         self.movie.frameChanged.connect(self.update_frame)
         self.setMovie(self.movie)
@@ -355,6 +361,7 @@ class DesktopPet(QLabel):
             self._saved_pos = QPoint(data.get("x", 0), data.get("y", 0))
             self._saved_scale = data.get("scale", 1)
             self._saved_double_click = int(data.get("double_click", 0))
+            self.clipboard_hex_enabled = bool(data.get("clipboard_hex_enabled", False))
         self._autostart = self._check_autostart()
 
     def save_settings(self):
@@ -365,6 +372,7 @@ class DesktopPet(QLabel):
             "y": pos.y(),
             "scale": self.scale_factor,
             "double_click": self.double_click_index,
+            "clipboard_hex_enabled": self.clipboard_hex_enabled,
         }
         with open(self.settings_file, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
@@ -740,6 +748,27 @@ class DesktopPet(QLabel):
         bubble.move(pos)
         self._bubble = bubble
 
+    def toggle_clipboard_hex(self, enabled):
+        """開關剪貼簿網址／十六進制自動轉譯（階段 ④ 設定面板也會直接呼叫）"""
+        self.clipboard_hex_enabled = bool(enabled)
+        if self.clipboard_hex_enabled:
+            self._clipboard_watcher.start()
+        else:
+            self._clipboard_watcher.stop()
+        self.save_settings()
+
+    def _copy_decoded_text(self, text):
+        """點氣泡時將完整譯文複製回剪貼簿"""
+        self._clipboard_watcher.write_text(text)
+
+    def _on_clipboard_hex_decoded(self, raw, decoded):
+        """收到轉譯結果後用桌寵對話框顯示，點擊氣泡可複製完整譯文"""
+        self.show_bubble(
+            f"已轉譯（點擊氣泡複製）：\n{decoded}",
+            on_click=lambda d=decoded: self._copy_decoded_text(d),
+            hold_ms=8000,
+        )
+
     # [AI-NOTE][功能區塊] 滑鼠互動狀態機：處理左鍵拖曳移動（切期待表情）、單擊隨機表情（2 秒恢復）、雙擊切換自選動作與右鍵選單
     def recover_from_click(self):
         """單擊互動後恢復"""
@@ -849,6 +878,12 @@ class DesktopPet(QLabel):
         input_action.triggered.connect(self.toggle_input_monitoring)
         menu.addAction(input_action)
         menu.addSeparator()
+        hex_action = QAction("📋 剪貼簿亂碼轉譯", self)
+        hex_action.setCheckable(True)
+        hex_action.setChecked(self.clipboard_hex_enabled)
+        hex_action.triggered.connect(self.toggle_clipboard_hex)
+        menu.addAction(hex_action)
+        menu.addSeparator()
         quit_action = QAction("退出", self)
         quit_action.triggered.connect(self.do_quit)
         menu.addAction(quit_action)
@@ -857,6 +892,7 @@ class DesktopPet(QLabel):
     def do_quit(self):
         """退出前儲存設定"""
         self._input_monitor.stop()
+        self._clipboard_watcher.stop()
         self._input_illustration_timer.stop()
         self._input_counter_strip.close()
         if self._input_reward_popup is not None:
