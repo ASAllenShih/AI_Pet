@@ -116,7 +116,7 @@ class AIChatWindow(QWidget):
         self._worker = None
 
         self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint)
-        self.setWindowTitle("✨ 和小蕾米聊天")
+        self.setWindowTitle("🍵 和照顧員聊天")
         self.setFixedSize(360, 480)
         self.setStyleSheet("font-size: 13px; background: #ffe4f1; color: black;")
 
@@ -158,7 +158,8 @@ class AIChatWindow(QWidget):
 
         self._pending_image = None
         self._add_message(
-            "assistant", "你好呀～我是小蕾米，學習、工作、生活的問題都可以問我！"
+            "assistant",
+            "✨ 你好呀，慢慢來沒關係喔～有什麼想聊的或需要幫忙的，都可以告訴我。",
         )
 
     # [AI-NOTE][功能區塊] 圖片附加與多模態訊息建構：開啟檔案選取器推斷 MIME、將圖片轉 Base64 Data URL，並渲染對話氣泡

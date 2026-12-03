@@ -730,10 +730,10 @@ try:
 finally:
     pet.InputMonitor.start = _original_monitor_start
 
-check("gif_files 數量 = 7", len(p.gif_files) == 7)
+check("gif_files 數量 = 5", len(p.gif_files) == 5)
 check("預設待機 gif 是 待機.gif", p.gif_files[p.current_gif_index].endswith("待機.gif"))
 check("預設縮放 = 1.0", p.scale_factor == 1.0)
-check("座標偏移已載入", "拿筆待機.gif" in p.offsets)
+check("座標偏移已載入", "待機.gif" in p.offsets)
 check("輸入計數列只顯示數字", p._input_counter_strip.text() == "0")
 
 # 設定讀寫
@@ -800,7 +800,7 @@ with tempfile.TemporaryDirectory() as temp_dir:
         p.show_input_illustration()
         check(
             "產生插圖時切換到連續繪製 GIF",
-            p.current_gif_index == 5 and p._input_illustration_timer._started == 5000,
+            p.current_gif_index == 3 and p._input_illustration_timer._started == 5000,
         )
         p._finish_input_illustration()
         check("繪圖 GIF 播放後恢復原本動作", p.current_gif_index == 0)
@@ -965,7 +965,7 @@ check("男性稱謂不為空", bool(_male_addr))
 check("男性提示詞含稱謂", _male_addr in p._build_system_prompt())
 check("男女稱謂不同", _male_addr != _female_addr)
 p.gender = None
-check('未設性別時叫"共犯"', "共犯" in p._build_system_prompt())
+check('未設性別時叫"主人"', "主人" in p._build_system_prompt())
 if _gender_backup is None:
     if os.path.exists(_gender_file):
         os.remove(_gender_file)

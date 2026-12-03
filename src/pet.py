@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-小蕾米桌寵（PyQt6）
+照顧員桌寵（PyQt6）
 ============================
 從 ZanyZebra 的 Little-Remielle 打包版反編譯還原的開源實現。
 
@@ -20,7 +20,7 @@
 
 AI 聊天：
     在程式目錄 config/AI配置.json 中填入 AI api_key，
-    右鍵選單點"和小蕾米聊天"即可開聊；收到回覆時桌寵上方會彈出短氣泡，
+    右鍵選單點"和照顧員聊天"即可開聊；收到回覆時桌寵上方會彈出短氣泡，
     點氣泡可開啟完整聊天視窗。
 
 模組結構：
@@ -249,7 +249,7 @@ class DesktopPet(QLabel):
         if not self._input_illustration_active:
             self._input_illustration_previous_gif = self.current_gif_index
             self._input_illustration_active = True
-        self.switch_to_gif(5)
+        self.switch_to_gif(3)
         self._input_illustration_timer.start(5000)
         popup = QLabel()
         popup.setWindowFlags(
@@ -275,7 +275,7 @@ class DesktopPet(QLabel):
 
     def _finish_input_illustration(self):
         self._input_illustration_active = False
-        if self._busy_thinking or self.current_gif_index != 5:
+        if self._busy_thinking or self.current_gif_index != 3:
             return
         self.switch_to_gif(self._input_illustration_previous_gif)
 
@@ -323,7 +323,7 @@ class DesktopPet(QLabel):
         with open(self.settings_file, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
 
-    # [AI-NOTE][功能區塊] Windows 開機自啟管理：讀寫登錄檔 HKCU\...\Run 的「小蕾米AI助理」鍵值
+    # [AI-NOTE][功能區塊] Windows 開機自啟管理：讀寫登錄檔 HKCU\...\Run 的「照顧員AI助理」鍵值
     def _check_autostart(self):
         """檢查是否已設定開機自啟"""
         if not sys.platform.startswith("win"):
@@ -335,7 +335,7 @@ class DesktopPet(QLabel):
                 0,
                 winreg.KEY_READ,
             ) as key:
-                value, _ = winreg.QueryValueEx(key, "小蕾米AI助理")
+                value, _ = winreg.QueryValueEx(key, "照顧員AI助理")
                 exe = value.strip().strip('"')
                 return os.path.exists(exe)
         except OSError:
@@ -359,11 +359,11 @@ class DesktopPet(QLabel):
                     else:
                         exe = sys.executable
                     winreg.SetValueEx(
-                        key, "小蕾米AI助理", 0, winreg.REG_SZ, '"%s"' % exe
+                        key, "照顧員AI助理", 0, winreg.REG_SZ, '"%s"' % exe
                     )
                 else:
                     try:
-                        winreg.DeleteValue(key, "小蕾米AI助理")
+                        winreg.DeleteValue(key, "照顧員AI助理")
                     except OSError:
                         pass
             self._autostart = enable
@@ -523,17 +523,17 @@ class DesktopPet(QLabel):
             self.chat_window._history[0]["content"] = self.ai_config["system_prompt"]
 
     def _build_system_prompt(self):
-        """根據性別生成完整系統提示詞（追加稱謂，未設定時叫"共犯"）"""
+        """根據性別生成完整系統提示詞（追加稱謂，未設定時叫"主人"）"""
         base = self._base_prompt
-        address = GENDER_ADDRESS.get(self.gender, "共犯")
-        return base + '稱呼對方為"{}"，絕不叫"主人"。'.format(address)
+        address = GENDER_ADDRESS.get(self.gender, "主人")
+        return base + "稱呼對方為{}。".format(address)
 
     def _ask_gender(self):
-        """選擇/修改性別，決定小蕾米對你的稱謂"""
+        """選擇/修改性別，決定照顧員對你的稱謂"""
         box = QMessageBox(self)
-        box.setWindowTitle("你好呀，共犯" if not self.gender else "更換稱呼")
+        box.setWindowTitle("你好呀，主人" if not self.gender else "更換稱呼")
         box.setText(
-            '小蕾米想知道共犯是男生還是女生～\n男生會叫"{}"，女生會叫"{}"哦。'.format(
+            '照顧員想知道怎麼稱呼比較好呢～\n男生會叫"{}"，女生會叫"{}"哦。'.format(
                 GENDER_ADDRESS.get("男"), GENDER_ADDRESS.get("女")
             )
         )
@@ -678,7 +678,7 @@ class DesktopPet(QLabel):
     def show_context_menu(self, position):
         """顯示右鍵選單"""
         menu = QMenu(self)
-        chat_action = QAction("和小蕾米聊天", self)
+        chat_action = QAction("和照顧員聊天", self)
         chat_action.triggered.connect(self.open_chat)
         menu.addAction(chat_action)
         menu.addSeparator()

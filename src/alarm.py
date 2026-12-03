@@ -104,7 +104,11 @@ class AlarmManager(QObject):
             pass
 
     def _new_id(self):
-        return int(time.time() * 1000) + random.randint(0, 999)
+        used = {a.get("id") for a in self.alarms}
+        aid = int(time.time() * 1000) * 1000 + random.randint(0, 999)
+        while aid in used:
+            aid += 1
+        return aid
 
     def add_clock(self, name, hour, minute, repeat):
         self.alarms.append(
