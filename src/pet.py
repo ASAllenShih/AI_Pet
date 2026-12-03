@@ -46,7 +46,7 @@ if sys.platform.startswith("win"):
     import winreg
 from PyQt6.QtCore import QObject, QPoint, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QActionGroup, QIcon, QMovie, QPainter, QPixmap
-from PyQt6.QtWidgets import QApplication, QLabel, QMenu, QMessageBox
+from PyQt6.QtWidgets import QApplication, QLabel, QMenu, QMessageBox, QWidget
 
 from ai import AIWorker, trim_history
 from alarm import AlarmManager, AlarmPopup, AlarmWindow
@@ -117,6 +117,62 @@ class InputMonitor:
             self._mouse_listener = None
 
 
+# 觸發 思考(2) / 驚訝(4) 時，在「?」與「!!」符號後方畫上與對話框同步的圓角底色
+# 格式: (x, y, w, h, 圓角半徑)，座標對應 400x400 原圖
+# （若你偏好「整隻角色背後」都有底色，把兩組都改成 (70, 30, 260, 345, 24) 即可）
+GIF_BG_BADGES = {
+    2: (287, 59, 42, 72, 12),  # 思考.gif 的黑色「?」後方
+    4: (261, 45, 66, 84, 14),  # 驚訝.gif 的紅色「!!」後方
+}
+
+
+class CounterStrip(QWidget):
+    """人物下方的輸入計數膠囊（外層透明 + 內層圓角 QLabel，確保底色與換色正常顯示）"""
+
+    def __init__(
+        self,
+        bg_color="#ffffff",
+        border_color="#cccccc",
+        text_color="#000000",
+        parent=None,
+    ):
+        super().__init__(parent)
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._label = QLabel("0", self)
+        self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.apply_colors(bg_color, border_color, text_color)
+
+    def text(self):
+        return self._label.text()
+
+    def setText(self, text):
+        self._label.setText(str(text))
+        self._sync_size()
+
+    def apply_colors(self, bg_color, border_color, text_color):
+        self._label.setStyleSheet(
+            f"background: {bg_color}; color: {text_color};"
+            f"border: 1px solid {border_color}; border-radius: 10px;"
+            "padding: 2px 10px; font-size: 12px;"
+        )
+        self._sync_size()
+
+    def _sync_size(self):
+        self._label.adjustSize()
+        w = max(44, self._label.width())
+        h = max(24, self._label.height())
+        self._label.setFixedSize(w, h)
+        self._label.move(0, 0)
+        self.setFixedSize(w, h)
+
+
 # [AI-NOTE][功能區塊] 桌寵主視窗（DesktopPet）：初始化資源／設定路徑、透明置頂視窗、輸入計數條、鬧鐘管理器與預設 GIF 播放
 class DesktopPet(QLabel):
     """桌寵主視窗：一個置頂透明、播放 GIF 的 QLabel"""
@@ -156,6 +212,9 @@ class DesktopPet(QLabel):
         self.offsets = self.load_offsets()
         self.settings_file = os.path.join(self._config_dir, "設定.json")
         self.load_settings()
+        self.bubble_bg_color = "#ffffff"
+        self.bubble_border_color = "#cccccc"
+        self.bubble_text_color = "#000000"
         self.gender_file = os.path.join(self._config_dir, GENDER_FILE)
         self.gender = self._load_gender()
         self.scale_factor = 1.0
@@ -174,23 +233,8 @@ class DesktopPet(QLabel):
         self._input_monitor = InputMonitor(self._input_event_bridge)
         self._input_monitor_available = self._input_monitor.start()
         self._input_monitor_enabled = self._input_monitor_available
-        self._input_counter_strip = QLabel()
-        self._input_counter_strip.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.WindowStaysOnTopHint
-            | Qt.WindowType.Tool
-        )
-        self._input_counter_strip.setAttribute(
-            Qt.WidgetAttribute.WA_TranslucentBackground
-        )
-        self._input_counter_strip.setAttribute(
-            Qt.WidgetAttribute.WA_TransparentForMouseEvents
-        )
-        self._input_counter_strip.setFixedWidth(220)
-        self._input_counter_strip.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._input_counter_strip.setStyleSheet(
-            "background: #fff; color: #000;"
-            "border: 1px solid #ddd; border-radius: 8px; padding: 2px 6px;"
+        self._input_counter_strip = CounterStrip(
+            self.bubble_bg_color, self.bubble_border_color, self.bubble_text_color
         )
         self._input_reward_popup = None
         self._input_illustration_active = False
@@ -222,6 +266,15 @@ class DesktopPet(QLabel):
             self.move_to_corner()
         self._refresh_input_counter_strip()
 
+    def _refresh_input_counter_strip(self):
+        self._input_counter_strip.setText(str(self.input_count))
+        pet_pos = self.pos()
+        strip_x = pet_pos.x() + (self.width() - self._input_counter_strip.width()) // 2
+        # 人物腳底約在畫布 82% 處，放在 85% 剛好緊貼腳下
+        strip_y = pet_pos.y() + int(self.height() * 0.85)
+        self._input_counter_strip.move(strip_x, strip_y)
+        self._input_counter_strip.show()
+
     # [AI-NOTE][功能區塊] 輸入計數與 50 次插圖獎勵流程：累計次數、刷新底部計數條、達門檻切連續繪製 GIF 並彈出隨機插圖 5 秒，支援開關與跟隨移動
     def record_input_event(self):
         """只增加輸入次數，不接觸鍵值、滑鼠座標或按鍵種類。"""
@@ -229,13 +282,6 @@ class DesktopPet(QLabel):
         self._refresh_input_counter_strip()
         if reward_due:
             self.show_input_illustration()
-
-    def _refresh_input_counter_strip(self):
-        self._input_counter_strip.setText(str(self.input_count))
-        pet_pos = self.pos()
-        strip_x = pet_pos.x() + (self.width() - self._input_counter_strip.width()) // 2
-        self._input_counter_strip.move(strip_x, pet_pos.y() + self.height())
-        self._input_counter_strip.show()
 
     def show_input_illustration(self):
         """每 50 次輸入播放繪圖動作並從 pics 隨機顯示一張插圖。"""
@@ -417,6 +463,17 @@ class DesktopPet(QLabel):
         canvas = QPixmap(canvas_w, canvas_h)
         canvas.fill(Qt.GlobalColor.transparent)
         painter = QPainter(canvas)
+        badge = GIF_BG_BADGES.get(self.current_gif_index)
+        if badge is not None and hasattr(painter, "drawRoundedRect"):
+            from PyQt6.QtGui import QBrush, QColor, QPen
+
+            bx, by, bw, bh, br = badge
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setBrush(QBrush(QColor(self.bubble_bg_color)))
+            painter.setPen(QPen(QColor(self.bubble_border_color), 1.5))
+            painter.drawRoundedRect(
+                pad + offset["x"] + bx, pad + offset["y"] + by, bw, bh, br, br
+            )
         painter.drawPixmap(pad + offset["x"], pad + offset["y"], current_frame)
         painter.end()
         current_frame = canvas
@@ -597,8 +654,67 @@ class DesktopPet(QLabel):
         elif self.current_gif_index == 2:
             self.switch_to_gif(self._pre_think_index)
 
-    def show_bubble(self, text):
-        """在桌寵上方彈出短氣泡，點選開啟聊天視窗"""
+    def set_bubble_colors(self, bg_color, border_color, text_color):
+        """統一更新對話框、計數器與思考/驚訝底色（階段 ④ 設定面板直接呼叫這個）"""
+        self.bubble_bg_color = bg_color
+        self.bubble_border_color = border_color
+        self.bubble_text_color = text_color
+        if hasattr(self, "_input_counter_strip"):
+            self._input_counter_strip.apply_colors(bg_color, border_color, text_color)
+            self._refresh_input_counter_strip()
+        if self._bubble is not None:
+            try:
+                self._bubble.apply_colors(bg_color, border_color, text_color)
+            except RuntimeError:
+                pass
+        if hasattr(self, "movie"):
+            self.update_frame(self.movie.currentFrameNumber())
+
+    def _get_current_screen_bounds(self):
+        """取得桌寵目前所在螢幕的可見範圍 (left, top, right, bottom)，支援副螢幕並相容 test_logic"""
+        top_left = self.frameGeometry().topLeft()
+        center = QPoint(
+            top_left.x() + self.width() // 2,
+            top_left.y() + self.height() // 2,
+        )
+        screen_obj = None
+        if hasattr(QApplication, "screenAt"):
+            screen_obj = QApplication.screenAt(center)
+        if screen_obj is None and hasattr(self, "screen"):
+            screen_obj = self.screen()
+        if screen_obj is None:
+            screen_obj = QApplication.primaryScreen()
+
+        rect = (
+            screen_obj.availableGeometry()
+            if hasattr(screen_obj, "availableGeometry")
+            else screen_obj.geometry()
+        )
+        left = rect.left() if hasattr(rect, "left") else 0
+        top = rect.top() if hasattr(rect, "top") else 0
+        right = rect.right() if hasattr(rect, "right") else left + rect.width() - 1
+        bottom = rect.bottom() if hasattr(rect, "bottom") else top + rect.height() - 1
+        return left, top, right, bottom
+
+    def _calc_bubble_pos(self, bubble_w, bubble_h):
+        """計算桌寵右上方（約在『?』符號右側一點）座標，支援副螢幕並避免壓到角色"""
+        top_left = self.frameGeometry().topLeft()
+        w, h = self.width(), self.height()
+        x = top_left.x() + int(w * 0.76)
+        y = top_left.y() + int(h * 0.29) - bubble_h // 2
+
+        s_left, s_top, s_right, s_bottom = self._get_current_screen_bounds()
+        # 靠螢幕最右緣放不下時，自動翻到角色左側
+        if x + bubble_w > s_right - 8:
+            alt_x = top_left.x() + int(w * 0.24) - bubble_w
+            if alt_x >= s_left + 8:
+                x = alt_x
+        x = max(s_left + 8, min(x, s_right - bubble_w - 8))
+        y = max(s_top + 8, min(y, s_bottom - bubble_h - 8))
+        return QPoint(x, y)
+
+    def show_bubble(self, text, on_click=None, hold_ms=6000):
+        """在桌寵右上方彈出短氣泡，點選執行 on_click（預設開啟聊天視窗）"""
         text = text.strip()
         if not text:
             return
@@ -609,9 +725,20 @@ class DesktopPet(QLabel):
                 self._bubble.close()
             except Exception:
                 pass
-        pos = self.frameGeometry().topLeft()
-        start_pos = QPoint(pos.x() + 20, pos.y() - 90)
-        self._bubble = SpeechBubble(text, start_pos, on_click=self.open_chat)
+        bubble = SpeechBubble(
+            text,
+            self.frameGeometry().topRight(),
+            on_click=self.open_chat if on_click is None else on_click,
+            bg_color=self.bubble_bg_color,
+            border_color=self.bubble_border_color,
+            text_color=self.bubble_text_color,
+            hold_ms=hold_ms,
+        )
+        pos = self._calc_bubble_pos(bubble.width(), bubble.height())
+        bubble._base_x = pos.x()
+        bubble._base_y = pos.y()
+        bubble.move(pos)
+        self._bubble = bubble
 
     # [AI-NOTE][功能區塊] 滑鼠互動狀態機：處理左鍵拖曳移動（切期待表情）、單擊隨機表情（2 秒恢復）、雙擊切換自選動作與右鍵選單
     def recover_from_click(self):

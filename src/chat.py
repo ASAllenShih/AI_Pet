@@ -26,7 +26,17 @@ from ai import AIWorker, trim_history
 class SpeechBubble(QWidget):
     """AI 回覆短氣泡：在桌寵上方短暫顯示，點選可開啟聊天視窗"""
 
-    def __init__(self, text, start_pos, on_click=None, parent=None):
+    def __init__(
+        self,
+        text,
+        start_pos,
+        on_click=None,
+        bg_color="#ffffff",
+        border_color="#cccccc",
+        text_color="#000000",
+        hold_ms=6000,
+        parent=None,
+    ):
         super().__init__(parent)
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -42,9 +52,9 @@ class SpeechBubble(QWidget):
         label.setMaximumWidth(240)
         label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         label.setStyleSheet(
-            "background: #ffb6d5;"
-            "color: black;"
-            "border: 1px solid #ff8fbf; border-radius: 10px; padding: 8px;"
+            f"background: {bg_color};"
+            f"color: {text_color};"
+            f"border: 1px solid {border_color}; border-radius: 10px; padding: 8px;"
         )
         label.adjustSize()
         margin = 12
@@ -65,10 +75,18 @@ class SpeechBubble(QWidget):
 
         self._anim_step = 0
         self._anim_start = 0.0
-        self._hold_ms = 6000
+        self._hold_ms = hold_ms
         self._anim_timer = QTimer(self)
         self._anim_timer.timeout.connect(self._tick)
         self._anim_timer.start(30)
+
+    def apply_colors(self, bg_color, border_color, text_color):
+        """即時更新氣泡顏色（預留給階段 ④ 設定面板）"""
+        self._label.setStyleSheet(
+            f"background: {bg_color};"
+            f"color: {text_color};"
+            f"border: 1px solid {border_color}; border-radius: 10px; padding: 8px;"
+        )
 
     def _tick(self):
         if self._anim_start == 0:
