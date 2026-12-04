@@ -1,5 +1,5 @@
 {
-  "base_url": "https://generativelanguage.googleapis.com/v1beta",
+  "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
   "api_key": "",
   "model": "gemini-3.5-flash",
   "vision_model": "gemini-3.5-flash",

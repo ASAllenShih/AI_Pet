@@ -21,10 +21,10 @@ GENDER_FILE = "使用者.json"
 GENDER_ADDRESS = {"男": "你", "女": "妳"}
 
 # ============ AI 聊天配置 ============
-# [AI-NOTE][功能區塊] Gemini AI 預設設定範本：定義設定檔名、Gemini v1beta 端點、文字／視覺模型、角色提示詞與歷史上限
+# [AI-NOTE][功能區塊] AI 預設設定範本：定義設定檔名、OpenAI 相容端點（預設 Gemini /v1beta/openai）、文字／視覺模型、角色提示詞與歷史上限
 AI_CONFIG_FILE = "AI配置.json"
 AI_CONFIG_TEMPLATE = {
-    "base_url": "https://generativelanguage.googleapis.com/v1beta",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
     "api_key": "",
     "model": "gemini-3.5-flash",
     "vision_model": "gemini-3.5-flash",

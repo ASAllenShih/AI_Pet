@@ -139,7 +139,7 @@ class SpeechBubble(QWidget):
 
 # [AI-NOTE][功能區塊] AI 聊天主視窗（AIChatWindow）：建立可捲動對話區、圖片附加、輸入框與傳送列
 class AIChatWindow(QWidget):
-    """AI 聊天視窗：訊息列表 + 輸入框（呼叫 Gemini 相容介面）"""
+    """AI 聊天視窗：訊息列表 + 輸入框（呼叫 OpenAI 相容介面）"""
 
     def __init__(self, pet, config, parent=None):
         super().__init__(parent)
