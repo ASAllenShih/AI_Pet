@@ -2,13 +2,13 @@
 __pycache__/
 *.py[cod]
 
-# PyInstaller 打包产物
+# PyInstaller 打包產物
 build/
 dist/
 *.spec
 Xiaoleimi-AI-Assistant2.exe
 
-# 个人数据 / 配置（含 API key，勿提交）
+# 個人數據 / 配置（含 API key，勿提交）
 AI配置.json
 使用者.json
 設定.json
@@ -16,7 +16,7 @@ AI配置.json
 錯誤日誌.txt
 ERROR.TXT
 
-# 临时文件
+# 臨時文件
 _tmp_test.jpg
 
 # IDE

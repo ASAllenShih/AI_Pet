@@ -1,0 +1,82 @@
+照顧員桌寵：專案架構
+====================
+
+一、目錄配置
+
+專案根目錄/
+├─ 啟動桌寵.bat              Windows 啟動捷徑
+├─ requirements.txt          Python 套件需求
+├─ src/                      應用程式原始碼
+│  ├─ pet.py                 桌寵主程式與功能整合
+│  ├─ constants.py           動畫清單、稱謂及 AI 預設值
+│  ├─ settings_window.py     主題、稱呼及功能開關面板
+│  ├─ chat.py                聊天視窗與桌寵對話氣泡
+│  ├─ ai.py                  AI API 背景請求與錯誤紀錄
+│  ├─ alarm.py               鬧鐘、倒計時與提醒視窗
+│  └─ clipboard_hex.py       剪貼簿百分號／十六進制解碼
+├─ assets/
+│  ├─ gif/                   待機、害羞、思考、端茶、驚訝動畫
+│  ├─ pics/                  輸入計數達標時顯示的插圖
+│  └─ favicon.ico            程式圖示
+├─ config/                   範本、座標資料及執行時個人設定
+├─ tests/                    離線邏輯測試
+└─ docs/                     使用、功能、打包與架構文件
+
+二、啟動與執行流程
+
+1. Windows 使用者可雙擊根目錄的「啟動桌寵.bat」。批次檔依序尋找專案內 `.venv`、專案上一層的舊版 `.venv`，最後才使用系統 PATH 中的 Python。
+2. 批次檔使用選定的 Python 檢查 PyQt6 是否可匯入。若檢查失敗，會顯示詳細錯誤與依賴安裝指令；成功後優先使用同一環境的 `pythonw.exe` 啟動，否則以 `python.exe` 啟動。
+3. 主要入口為 `src/pet.py`。程式建立 QApplication 與 DesktopPet，載入 GIF、個人設定、AI 預設、提醒管理器及剪貼簿監聽器，最後進入 Qt 事件迴圈。
+4. DesktopPet 負責桌寵互動與視窗生命週期，並開啟設定、聊天、提醒等子視窗。各功能模組透過一般 Python 呼叫及 Qt signal 連接。
+
+三、程式模組職責
+
+- `src/pet.py`：應用程式入口與主視窗；處理 GIF 播放、拖曳、縮放、單擊／雙擊、輸入計數、螢幕定位、設定持久化及視窗整合。
+- `src/constants.py`：定義五種 GIF 名稱、互動表情、性別稱謂與 AI 預設設定。
+- `src/settings_window.py`：調整對話氣泡／計數器／動畫符號底色、雙擊動作、稱呼、Windows 開機自啟、輸入計數及剪貼簿轉譯。
+- `src/chat.py`：聊天視窗、訊息呈現、圖片問答輸入，以及桌寵短對話氣泡。
+- `src/ai.py`：背景呼叫 Gemini 相容 API、轉換訊息格式、裁剪歷史；錯誤紀錄會遮蔽 API 金鑰與 URL 查詢字串。
+- `src/alarm.py`：新增、保存、刪除及排程鬧鐘／倒計時，並顯示到期提醒。提示音目前使用 Windows `winsound`；非 Windows 系統會靜音。
+- `src/clipboard_hex.py`：監聽剪貼簿，嘗試解碼網址 `%XX` 與純十六進制、`0x`、`\\x` 格式；解碼結果由主視窗顯示並可點擊複製。
+
+四、依賴與選用功能
+
+- Python 3.13（目前文件建議版本）及 `requirements.txt` 中套件是執行原始碼的基礎。
+- PyQt6 為必要依賴；缺少時主程式會在匯入階段無法啟動。
+- pynput 用於全域鍵盤／滑鼠事件計數。若套件未安裝、系統權限不足或桌面環境不支援，桌寵仍可啟動，但輸入計數可能不可用。
+- AI 聊天需要網路、可用的 Gemini 相容 API 及個人 API 金鑰；這些不是啟動桌寵的必要條件。
+- 開機自啟目前只實作 Windows 登錄檔設定。非 Windows 環境不提供此開關。
+
+五、資源與設定路徑
+
+原始碼模式：
+- 資源根目錄是專案根目錄，動畫與插圖由 `assets/` 載入。
+- 可寫入設定存於專案根目錄的 `config/`。
+- 資源路徑依 `src/pet.py` 的檔案位置計算，正常情況下可從其他目前工作目錄啟動。
+
+PyInstaller 凍結模式：
+- 只讀資源由 PyInstaller 解壓至 `sys._MEIPASS`，需在建置時將 `assets/` 一併打包。
+- 可寫入設定放在 exe 同一層的 `config/`，不要將個人設定放進暫存解壓目錄。
+- 發佈資料夾至少需附 `config/座標配置.json`；AI 範本可一併附上，供使用者自行建立 AI 設定。
+
+執行時設定檔：
+- `config/座標配置.json`：各動畫繪製偏移。
+- `config/設定.json`：桌寵位置、大小、雙擊動作、主題顏色與剪貼簿開關。
+- `config/使用者.json`：稱謂性別設定。
+- `config/鬧鐘配置.json`：尚未完成的提醒。
+- `config/AI配置.json`：使用者自己的 AI API 設定，可能含秘密金鑰，不可分享或提交。
+- `config/AI配置.json.example.txt`：隨專案提供的範本，`api_key` 預設空白。要用 AI 時，使用者需手動複製成 `config/AI配置.json` 並填入自己的金鑰；不需要 AI 時不用建立或填寫金鑰。範本中的 `.txt` 是目前實際副檔名。
+
+六、啟動故障排除
+
+若雙擊批次檔仍無法啟動，先在專案根目錄以 PowerShell 執行：
+
+    .\.venv\Scripts\python.exe -c "import PyQt6; print('PyQt6 OK')"
+    .\.venv\Scripts\python.exe src\pet.py
+
+若找不到 `.venv\Scripts\python.exe`，先建立環境並安裝依賴：
+
+    py -3.13 -m venv .venv
+    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+若第一行匯入失敗，請確認依賴已安裝到該虛擬環境。若程式開始執行但仍退出，檢查控制台錯誤與 `src/錯誤日誌.txt`；AI 請求相關錯誤另可能記錄在根目錄的 `ERROR.TXT`。分享日誌前先檢查本機路徑及其他個人資訊。
