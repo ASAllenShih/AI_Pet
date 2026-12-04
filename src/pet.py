@@ -54,6 +54,7 @@ from ai import AIWorker, trim_history
 from alarm import AlarmManager, AlarmPopup, AlarmWindow
 from chat import AIChatWindow, SpeechBubble
 from clipboard_hex import ClipboardHexWatcher
+from dialogs import show_topmost_message
 from constants import (
     AI_CONFIG_FILE,
     AI_CONFIG_TEMPLATE,
@@ -232,6 +233,9 @@ class DesktopPet(QLabel):
         self.click_recovery_timer = QTimer(self)
         self.click_recovery_timer.setSingleShot(True)
         self.click_recovery_timer.timeout.connect(self.recover_from_click)
+        self.single_click_timer = QTimer(self)
+        self.single_click_timer.setSingleShot(True)
+        self.single_click_timer.timeout.connect(self._handle_single_click)
         self.input_count = 0
         self._input_event_bridge = InputEventBridge(self)
         self._input_event_bridge.input_detected.connect(self.record_input_event)
@@ -270,12 +274,9 @@ class DesktopPet(QLabel):
         self.setMovie(self.movie)
         self.movie.start()
         self.adjustSize()
-        if hasattr(self, "_saved_pos") and hasattr(self, "_saved_scale"):
-            self.scale_factor = self._saved_scale
-            self.move(self._saved_pos)
-            self.update_frame(self.movie.currentFrameNumber())
-        else:
-            self.move_to_corner()
+        self.scale_factor = getattr(self, "_saved_scale", 1.0)
+        self.update_frame(self.movie.currentFrameNumber())
+        self.move_to_corner()
         self._refresh_input_counter_strip()
 
     def _refresh_input_counter_strip(self):
@@ -287,7 +288,7 @@ class DesktopPet(QLabel):
         self._input_counter_strip.move(strip_x, strip_y)
         self._input_counter_strip.show()
 
-    # [AI-NOTE][功能區塊] 輸入計數與 50 次插圖獎勵流程：累計次數、刷新底部計數膠囊、達門檻切端茶 GIF 並彈出隨機插圖 5 秒，支援開關與跟隨移動
+    # [AI-NOTE][功能區塊] 輸入計數與 50 次插圖獎勵流程：累計次數、刷新計數膠囊、達門檻切端茶 GIF 並在桌寵頭頂顯示插圖 5 秒
     def record_input_event(self):
         """只增加輸入次數，不接觸鍵值、滑鼠座標或按鍵種類。"""
         self.input_count, reward_due = advance_input_count(self.input_count)
@@ -316,20 +317,46 @@ class DesktopPet(QLabel):
             | Qt.WindowType.Tool
         )
         popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        popup._source_pixmap = pixmap
+        self._input_reward_popup = popup
+        self._refresh_input_illustration_popup()
+        popup.show()
+        QTimer.singleShot(5000, popup.close)
+
+    def _refresh_input_illustration_popup(self):
+        popup = self._input_reward_popup
+        if popup is None:
+            return
+
+        target_size = max(1, round(240 * self.scale_factor))
         popup.setPixmap(
-            pixmap.scaled(
-                240,
-                240,
+            popup._source_pixmap.scaled(
+                target_size,
+                target_size,
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
         )
         popup.adjustSize()
+        self._position_input_illustration_popup()
+
+    def _position_input_illustration_popup(self):
+        popup = self._input_reward_popup
+        if popup is None:
+            return
+
         pet_pos = self.pos()
-        popup.move(pet_pos.x() + self.width() + 8, pet_pos.y())
-        popup.show()
-        self._input_reward_popup = popup
-        QTimer.singleShot(5000, popup.close)
+        popup_width = popup.width()
+        popup_height = popup.height()
+        x = pet_pos.x() + (self.width() - popup_width) // 2
+        y = pet_pos.y() - popup_height - 8
+
+        screen_left, screen_top, screen_right, screen_bottom = (
+            self._get_current_screen_bounds()
+        )
+        x = max(screen_left + 8, min(x, screen_right - popup_width - 7))
+        y = max(screen_top + 8, min(y, screen_bottom - popup_height - 7))
+        popup.move(x, y)
 
     def _finish_input_illustration(self):
         self._input_illustration_active = False
@@ -350,6 +377,7 @@ class DesktopPet(QLabel):
     def moveEvent(self, event):
         super().moveEvent(event)
         self._refresh_input_counter_strip()
+        self._position_input_illustration_popup()
 
     # [AI-NOTE][功能區塊] 座標偏移與個人設定持久化：讀寫 config/座標配置.json 與 config/設定.json（位置、縮放、雙擊動作、剪貼簿轉譯與主題配色）
     def load_offsets(self):
@@ -440,12 +468,19 @@ class DesktopPet(QLabel):
     def toggle_autostart(self):
         """切換開機自啟狀態"""
         if not self._set_autostart(not self._autostart):
-            QMessageBox.warning(self, "開機自啟", "設定開機自啟失敗（僅支援 Windows）")
+            show_topmost_message(
+                self,
+                "開機自啟",
+                "設定開機自啟失敗（僅支援 Windows）",
+                QMessageBox.Icon.Warning,
+            )
         else:
-            box = QMessageBox(self)
-            box.setWindowTitle("開機自啟")
-            box.setText("已%s開機自啟" % ("開啟" if self._autostart else "關閉"))
-            box.exec()
+            show_topmost_message(
+                self,
+                "開機自啟",
+                "已%s開機自啟" % ("開啟" if self._autostart else "關閉"),
+                QMessageBox.Icon.Information,
+            )
 
     # [AI-NOTE][功能區塊] 視窗重置、雙擊動作設定與角落定位
     def reset_position_and_size(self):
@@ -453,6 +488,7 @@ class DesktopPet(QLabel):
         self.scale_factor = 1
         self.move_to_corner()
         self.update_frame(self.movie.currentFrameNumber())
+        self._refresh_input_illustration_popup()
         self.save_settings()
 
     def set_double_click_action(self, index):
@@ -524,6 +560,7 @@ class DesktopPet(QLabel):
             self.scale_factor /= 1.1
         self.scale_factor = max(0.5, min(2, self.scale_factor))
         self.update_frame(self.movie.currentFrameNumber())
+        self._refresh_input_illustration_popup()
         event.accept()
 
     # [AI-NOTE][功能區塊] AI 設定載入與多層備援：依序讀取 config/AI配置.json、開發模式上層目錄 ../AI配置.json、範本檔與內建範本
@@ -608,6 +645,8 @@ class DesktopPet(QLabel):
     def _ask_gender(self):
         """選擇/修改性別，決定照顧員對你的稱謂"""
         box = QMessageBox(self)
+        box.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+        box.setWindowModality(Qt.WindowModality.ApplicationModal)
         box.setWindowTitle("你好呀，主人" if not self.gender else "更換稱呼")
         box.setText(
             '照顧員想知道怎麼稱呼比較好呢～\n男生會叫"{}"，女生會叫"{}"哦。'.format(
@@ -638,11 +677,12 @@ class DesktopPet(QLabel):
             return
         self.ai_config = self.load_ai_config()
         if not self.ai_config.get("api_key"):
-            QMessageBox.information(
+            show_topmost_message(
                 self,
                 "AI 未配置",
                 "請先編輯程式目錄下 config/AI配置.json，\n"
                 "填入 api_key 和 base_url（任意 Gemini 相容介面）後重試。",
+                QMessageBox.Icon.Information,
             )
             return
         self._base_prompt = str(self.ai_config.get("system_prompt", ""))
@@ -802,6 +842,12 @@ class DesktopPet(QLabel):
         """單擊互動後恢復"""
         self.switch_to_gif(0)
 
+    def _handle_single_click(self):
+        """超過系統雙擊時間窗後才播放單擊表情。"""
+        reaction_gif = random.choice(self.click_reaction_options)
+        self.switch_to_gif(reaction_gif)
+        self.click_recovery_timer.start(2000)
+
     def mousePressEvent(self, event):
         """滑鼠按下事件"""
         if event.button() == Qt.MouseButton.LeftButton:
@@ -838,9 +884,8 @@ class DesktopPet(QLabel):
                 self.is_dragging = False
                 self.switch_to_gif(self.pre_drag_gif_index)
             elif distance <= self.drag_threshold:
-                reaction_gif = random.choice(self.click_reaction_options)
-                self.switch_to_gif(reaction_gif)
-            self.click_recovery_timer.start(2000)
+                delay = QApplication.doubleClickInterval() + 50
+                self.single_click_timer.start(delay)
             event.accept()
         elif event.button() == Qt.MouseButton.RightButton:
             self.show_context_menu(event.globalPosition().toPoint())
@@ -848,6 +893,7 @@ class DesktopPet(QLabel):
     def mouseDoubleClickEvent(self, event):
         """滑鼠雙擊：在預設動作與選定的雙擊動作之間切換"""
         if event.button() == Qt.MouseButton.LeftButton:
+            self.single_click_timer.stop()
             self.click_recovery_timer.stop()
             self._suppress_next_release = True
             if self._double_click_on:

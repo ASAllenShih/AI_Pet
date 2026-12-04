@@ -59,6 +59,9 @@ class QLabel(_QObject):
     def show(self):
         pass
 
+    def moveEvent(self, event):
+        pass
+
     def hide(self):
         pass
 
@@ -399,9 +402,19 @@ class QApplication:
                     def height(self):
                         return self.h
 
+                    def center(self):
+                        return QPoint(self.w // 2, self.h // 2)
+
                 return _G()
 
+            def availableGeometry(self):
+                return self.geometry()
+
         return _S()
+
+    @staticmethod
+    def doubleClickInterval():
+        return 400
 
 
 class QTimer(_QObject):
@@ -494,6 +507,12 @@ class QPoint:
     def y(self):
         return self._y
 
+    def __sub__(self, other):
+        return QPoint(self._x - other.x(), self._y - other.y())
+
+    def manhattanLength(self):
+        return abs(self._x) + abs(self._y)
+
 
 class QSize:
     def __init__(self, w, h):
@@ -574,6 +593,46 @@ class QGraphicsOpacityEffect(_QObject):
 
 
 class QMessageBox:
+    Icon = types.SimpleNamespace(Warning=1, Information=2)
+    last_instance = None
+
+    def __init__(self, *args, **kwargs):
+        QMessageBox.last_instance = self
+        self.window_flag = None
+        self.window_modality = None
+        self.position = None
+
+    def setWindowFlag(self, *args):
+        self.window_flag = args
+
+    def setWindowModality(self, *args):
+        self.window_modality = args
+
+    def setIcon(self, *args):
+        pass
+
+    def setWindowTitle(self, *args):
+        pass
+
+    def setText(self, *args):
+        pass
+
+    def adjustSize(self):
+        pass
+
+    def rect(self):
+        class _Rect:
+            def center(self):
+                return QPoint(200, 100)
+
+        return _Rect()
+
+    def move(self, point):
+        self.position = point
+
+    def exec(self):
+        return 0
+
     @staticmethod
     def about(*a):
         pass
@@ -636,6 +695,7 @@ class _Enum:
 
 class _QtConsts:
     WindowType = _Enum(FramelessWindowHint=1, WindowStaysOnTopHint=2, Tool=4, Window=8)
+    WindowModality = _Enum(ApplicationModal=1)
     WidgetAttribute = _Enum(
         WA_TranslucentBackground=1, WA_DeleteOnClose=2, WA_TransparentForMouseEvents=3
     )
@@ -721,6 +781,8 @@ def check(name, cond):
 _settings_path = os.path.join(_PROJECT_ROOT, "config", "設定.json")
 if os.path.exists(_settings_path):
     os.remove(_settings_path)
+with open(_settings_path, "w", encoding="utf-8") as _settings_file:
+    json.dump({"x": 555, "y": 666, "scale": 1.0}, _settings_file)
 
 app = QApplication(["pet"])
 _original_monitor_start = pet.InputMonitor.start
@@ -733,8 +795,26 @@ finally:
 check("gif_files 數量 = 5", len(p.gif_files) == 5)
 check("預設待機 gif 是 待機.gif", p.gif_files[p.current_gif_index].endswith("待機.gif"))
 check("預設縮放 = 1.0", p.scale_factor == 1.0)
+check(
+    "啟動時忽略舊座標並回到右下角",
+    p.pos().x() == 1920 - p.width() - 100
+    and p.pos().y() == 1080 - p.height() - 100,
+)
 check("座標偏移已載入", "待機.gif" in p.offsets)
 check("輸入計數列只顯示數字", p._input_counter_strip.text() == "0")
+pet.show_topmost_message(p, "測試", "置頂對話框", pet.QMessageBox.Icon.Information)
+check(
+    "訊息框設定置頂與應用程式模態",
+    pet.QMessageBox.last_instance.window_flag
+    == (pet.Qt.WindowType.WindowStaysOnTopHint, True)
+    and pet.QMessageBox.last_instance.window_modality
+    == (pet.Qt.WindowModality.ApplicationModal,),
+)
+check(
+    "訊息框置中於主螢幕可用區域",
+    pet.QMessageBox.last_instance.position.x() == 760
+    and pet.QMessageBox.last_instance.position.y() == 440,
+)
 
 # 設定讀寫
 p._pos = (555, 666)
@@ -801,6 +881,27 @@ with tempfile.TemporaryDirectory() as temp_dir:
         check(
             "產生插圖時切換到連續繪製 GIF",
             p.current_gif_index == 3 and p._input_illustration_timer._started == 5000,
+        )
+        check(
+            "輸入計數插圖顯示在桌寵頭頂",
+            p._input_reward_popup._pos
+            == (555, p.pos().y() - p._input_reward_popup.height() - 8),
+        )
+        check(
+            "插圖初始大小隨桌寵縮放",
+            p._input_reward_popup._pixmap.width() == round(240 * p.scale_factor),
+        )
+        p.scale_factor = 0.5
+        p._refresh_input_illustration_popup()
+        check("縮小桌寵時插圖同步縮小", p._input_reward_popup._pixmap.width() == 120)
+        p.scale_factor = 1.5
+        p._refresh_input_illustration_popup()
+        p._pos = (600, 700)
+        p.moveEvent(None)
+        check(
+            "桌寵移動時插圖跟隨頭頂位置",
+            p._input_reward_popup._pos
+            == (600, p.pos().y() - p._input_reward_popup.height() - 8),
         )
         p._finish_input_illustration()
         check("繪圖 GIF 播放後恢復原本動作", p.current_gif_index == 0)
@@ -971,6 +1072,55 @@ if _gender_backup is None:
         os.remove(_gender_file)
 else:
     open(_gender_file, "w", encoding="utf-8").write(_gender_backup)
+
+
+class _MouseEvent:
+    def __init__(self, button, position):
+        self._button = button
+        self._position = position
+
+    def button(self):
+        return self._button
+
+    def globalPosition(self):
+        class _Position:
+            def __init__(self, point):
+                self._point = point
+
+            def toPoint(self):
+                return self._point
+
+        return _Position(self._position)
+
+    def accept(self):
+        pass
+
+
+_original_switch_to_gif = p.switch_to_gif
+_shown_gifs = []
+p.switch_to_gif = lambda index: _shown_gifs.append(index)
+p.press_position = pet.QPoint(100, 100)
+p.double_click_index = 3
+p.is_dragging = False
+p.mouseReleaseEvent(
+    _MouseEvent(pet.Qt.MouseButton.LeftButton, pet.QPoint(100, 100))
+)
+check(
+    "單擊等待雙擊判定後才播放表情",
+    p.single_click_timer._started == 450 and not _shown_gifs,
+)
+p.mouseDoubleClickEvent(
+    _MouseEvent(pet.Qt.MouseButton.LeftButton, pet.QPoint(100, 100))
+)
+check(
+    "雙擊取消單擊表情並播放指定動作",
+    p.single_click_timer._started is None and _shown_gifs == [3],
+)
+p.switch_to_gif = _original_switch_to_gif
+p.single_click_timer.stop()
+p.click_recovery_timer.stop()
+p._double_click_on = False
+p._suppress_next_release = False
 
 
 history = [{"role": "system", "content": "s"}] + [
