@@ -1,26 +1,44 @@
 # -*- coding: utf-8 -*-
 """離線邏輯測試：用 mock 的 Qt 類驗證 pet.py 的狀態機邏輯（無需真實 GUI/顯示器）"""
-import sys
-import types
+
 import json
 import os
-import time
+import sys
 import tempfile
+import time
+import types
 
+# [AI-NOTE][功能區塊] 測試環境路徑設定：將專案 src/ 加入 sys.path 以便匯入主程式模組
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(_PROJECT_ROOT, 'src'))
+sys.path.insert(0, os.path.join(_PROJECT_ROOT, "src"))
 
+
+# [AI-NOTE][功能區塊] 無頭（Headless）PyQt6 Mock 層：模擬 QtWidgets／QtCore／QtGui 類別與訊號，使邏輯測試無需 GUI 顯示器即可執行
 # ---------- 構造假的 PyQt5 模組 ----------
 class Signal:
-    def __init__(self): self.slots = []
-    def connect(self, fn): self.slots.append(fn)
-    def emit(self, *a): [fn(*a) for fn in self.slots]
+    def __init__(self):
+        self.slots = []
+
+    def connect(self, fn):
+        self.slots.append(fn)
+
+    def emit(self, *a):
+        [fn(*a) for fn in self.slots]
+
 
 class _QObject:
-    def __init__(self, *a, **k): pass
-    def setStyleSheet(self, s): pass
-    def setObjectName(self, n): pass
-    def setFocus(self): pass
+    def __init__(self, *a, **k):
+        pass
+
+    def setStyleSheet(self, s):
+        pass
+
+    def setObjectName(self, n):
+        pass
+
+    def setFocus(self):
+        pass
+
 
 class QLabel(_QObject):
     def __init__(self, *a, **k):
@@ -31,137 +49,282 @@ class QLabel(_QObject):
         self._pos = None
         self._size = None
         self._text = None
-    def setWindowFlags(self, f): self._flags = f
-    def setAttribute(self, a): pass
-    def show(self): pass
-    def hide(self): pass
+
+    def setWindowFlags(self, f):
+        self._flags = f
+
+    def setAttribute(self, a):
+        pass
+
+    def show(self):
+        pass
+
+    def hide(self):
+        pass
+
     def close(self):
-        if hasattr(self, 'closeEvent'):
+        if hasattr(self, "closeEvent"):
+
             class _E:
-                def accept(self): pass
-                def ignore(self): pass
+                def accept(self):
+                    pass
+
+                def ignore(self):
+                    pass
+
             self.closeEvent(_E())
-    def isHidden(self): return False
-    def isVisible(self): return True
-    def deleteLater(self): pass
-    def setMovie(self, m): self._movie = m
-    def setPixmap(self, p): self._pixmap = p
-    def adjustSize(self): pass
-    def setFixedSize(self, w, h): self._size = (w, h)
-    def setFixedWidth(self, w): pass
-    def setMaximumWidth(self, w): pass
-    def setMinimumWidth(self, w): pass
-    def setText(self, t): self._text = t
-    def text(self): return self._text
-    def setWordWrap(self, b): pass
-    def setAlignment(self, a): pass
-    def clear(self): self._text = None
-    def setStyleSheet(self, s): pass
-    def setTextInteractionFlags(self, f): pass
-    def setWindowTitle(self, t): pass
-    def setLayout(self, l): pass
-    def setEnabled(self, b): pass
+
+    def isHidden(self):
+        return False
+
+    def isVisible(self):
+        return True
+
+    def deleteLater(self):
+        pass
+
+    def setMovie(self, m):
+        self._movie = m
+
+    def setPixmap(self, p):
+        self._pixmap = p
+
+    def adjustSize(self):
+        pass
+
+    def setFixedSize(self, w, h):
+        self._size = (w, h)
+
+    def setFixedWidth(self, w):
+        pass
+
+    def setMaximumWidth(self, w):
+        pass
+
+    def setMinimumWidth(self, w):
+        pass
+
+    def setText(self, t):
+        self._text = t
+
+    def text(self):
+        return self._text
+
+    def setWordWrap(self, b):
+        pass
+
+    def setAlignment(self, a):
+        pass
+
+    def clear(self):
+        self._text = None
+
+    def setStyleSheet(self, s):
+        pass
+
+    def setTextInteractionFlags(self, f):
+        pass
+
+    def setWindowTitle(self, t):
+        pass
+
+    def setLayout(self, l):
+        pass
+
+    def setEnabled(self, b):
+        pass
+
     def move(self, x, y=None):
-        if y is None: self._pos = (x.x(), x.y())
-        else: self._pos = (x, y)
-    def setGraphicsEffect(self, e): pass
-    def pos(self): return QPoint(*(self._pos or (0, 0)))
+        if y is None:
+            self._pos = (x.x(), x.y())
+        else:
+            self._pos = (x, y)
+
+    def setGraphicsEffect(self, e):
+        pass
+
+    def pos(self):
+        return QPoint(*(self._pos or (0, 0)))
+
     def frameGeometry(self):
         class _G:
-            def topRight(self): return QPoint(100, 100)
-            def topLeft(self): return QPoint(50, 50)
-        return _G()
-    def width(self): return (self._size or (100, 100))[0]
-    def height(self): return (self._size or (100, 100))[1]
+            def topRight(self):
+                return QPoint(100, 100)
 
-class QWidget(QLabel): pass
+            def topLeft(self):
+                return QPoint(50, 50)
+
+        return _G()
+
+    def width(self):
+        return (self._size or (100, 100))[0]
+
+    def height(self):
+        return (self._size or (100, 100))[1]
+
+
+class QWidget(QLabel):
+    pass
+
 
 class QScrollArea(QLabel):
     def __init__(self, *a, **k):
         super().__init__()
         self._widget = None
         self._resizable = False
-    def setWidget(self, w): self._widget = w
-    def setWidgetResizable(self, b): self._resizable = b
-    def ensureWidgetVisible(self, w): pass
+
+    def setWidget(self, w):
+        self._widget = w
+
+    def setWidgetResizable(self, b):
+        self._resizable = b
+
+    def ensureWidgetVisible(self, w):
+        pass
+
 
 class QLineEdit(_QObject):
     def __init__(self, *a, **k):
         super().__init__()
         self.returnPressed = Signal()
         self.textChanged = Signal()
-        self._text = ''
-    def setPlaceholderText(self, t): pass
-    def setEnabled(self, b): pass
-    def clear(self): self._text = ''
-    def text(self): return self._text
+        self._text = ""
+
+    def setPlaceholderText(self, t):
+        pass
+
+    def setEnabled(self, b):
+        pass
+
+    def clear(self):
+        self._text = ""
+
+    def text(self):
+        return self._text
+
     def setText(self, t):
         self._text = t
         self.textChanged.emit(t)
+
 
 class QPushButton(_QObject):
     def __init__(self, *a, **k):
         super().__init__()
         self.clicked = Signal()
-        self._text = a[0] if a else ''
-    def setEnabled(self, b): pass
-    def setFixedSize(self, w, h): pass
-    def setText(self, t): self._text = t
-    def text(self): return self._text
+        self._text = a[0] if a else ""
+
+    def setEnabled(self, b):
+        pass
+
+    def setFixedSize(self, w, h):
+        pass
+
+    def setText(self, t):
+        self._text = t
+
+    def text(self):
+        return self._text
+
 
 class QTimeEdit(_QObject):
     def __init__(self, *a, **k):
         super().__init__()
         self._h = 8
         self._m = 0
-    def setDisplayFormat(self, f): pass
+
+    def setDisplayFormat(self, f):
+        pass
+
     def time(self):
         h, m = self._h, self._m
+
         class _T:
-            def hour(self): return h
-            def minute(self): return m
+            def hour(self):
+                return h
+
+            def minute(self):
+                return m
+
         return _T()
+
 
 class QSpinBox(_QObject):
     def __init__(self, *a, **k):
         super().__init__()
         self._v = 1
-    def setRange(self, lo, hi): pass
-    def setSuffix(self, s): pass
-    def value(self): return self._v
+
+    def setRange(self, lo, hi):
+        pass
+
+    def setSuffix(self, s):
+        pass
+
+    def value(self):
+        return self._v
+
 
 class QCheckBox(_QObject):
     def __init__(self, *a, **k):
         super().__init__()
         self._checked = False
-        self._text = a[0] if a else ''
-    def setText(self, t): self._text = t
-    def text(self): return self._text
-    def isChecked(self): return self._checked
-    def setChecked(self, b): self._checked = b
+        self._text = a[0] if a else ""
+
+    def setText(self, t):
+        self._text = t
+
+    def text(self):
+        return self._text
+
+    def isChecked(self):
+        return self._checked
+
+    def setChecked(self, b):
+        self._checked = b
+
 
 class _Item:
-    def __init__(self, w=None): self._w = w
-    def widget(self): return self._w
+    def __init__(self, w=None):
+        self._w = w
+
+    def widget(self):
+        return self._w
+
 
 class _Layout(_QObject):
     def __init__(self, *a, **k):
         super().__init__()
         self._count = 0
         self._items = []
+
     def addWidget(self, w, *a, **k):
         self._count += 1
         self._items.append(w)
-    def addLayout(self, l, *a, **k): self._count += 1
+
+    def addLayout(self, l, *a, **k):
+        self._count += 1
+
     def insertWidget(self, idx, w, *a, **k):
         self._count += 1
         self._items.insert(idx, w)
-    def removeWidget(self, w): pass
-    def addStretch(self, *a): pass
-    def setContentsMargins(self, *a): pass
-    def setSpacing(self, s): pass
-    def setAlignment(self, *a): pass
-    def count(self): return self._count
+
+    def removeWidget(self, w):
+        pass
+
+    def addStretch(self, *a):
+        pass
+
+    def setContentsMargins(self, *a):
+        pass
+
+    def setSpacing(self, s):
+        pass
+
+    def setAlignment(self, *a):
+        pass
+
+    def count(self):
+        return self._count
+
     def takeAt(self, idx):
         if 0 <= idx < len(self._items):
             w = self._items.pop(idx)
@@ -169,170 +332,313 @@ class _Layout(_QObject):
             return _Item(w)
         return None
 
-class QVBoxLayout(_Layout): pass
-class QHBoxLayout(_Layout): pass
-class QGridLayout(_Layout): pass
+
+class QVBoxLayout(_Layout):
+    pass
+
+
+class QHBoxLayout(_Layout):
+    pass
+
+
+class QGridLayout(_Layout):
+    pass
+
 
 class QStackedWidget(_QObject):
     def __init__(self, *a, **k):
         super().__init__()
         self._widgets = []
+
     def addWidget(self, w):
         self._widgets.append(w)
         return len(self._widgets) - 1
+
     def indexOf(self, w):
         try:
             return self._widgets.index(w)
         except ValueError:
             return -1
-    def setCurrentWidget(self, w): pass
-    def count(self): return len(self._widgets)
+
+    def setCurrentWidget(self, w):
+        pass
+
+    def count(self):
+        return len(self._widgets)
+
 
 class QApplication:
     instance_obj = None
-    def __init__(self, argv): QApplication.instance_obj = self
+
+    def __init__(self, argv):
+        QApplication.instance_obj = self
+
     @staticmethod
-    def instance(): return QApplication.instance_obj
-    def setWindowIcon(self, i): pass
+    def instance():
+        return QApplication.instance_obj
+
+    def setWindowIcon(self, i):
+        pass
+
     @staticmethod
-    def quit(): pass
+    def quit():
+        pass
+
     @staticmethod
     def primaryScreen():
         class _S:
             def geometry(self):
                 class _G:
-                    def __init__(self): self.w = 1920; self.h = 1080
-                    def width(self): return self.w
-                    def height(self): return self.h
+                    def __init__(self):
+                        self.w = 1920
+                        self.h = 1080
+
+                    def width(self):
+                        return self.w
+
+                    def height(self):
+                        return self.h
+
                 return _G()
+
         return _S()
+
 
 class QTimer(_QObject):
     def __init__(self, *a, **k):
         self.timeout = Signal()
         self._started = None
         self._single = False
-    def start(self, ms): self._started = ms
-    def stop(self): self._started = None
-    def setSingleShot(self, b): self._single = b
+
+    def start(self, ms):
+        self._started = ms
+
+    def stop(self):
+        self._started = None
+
+    def setSingleShot(self, b):
+        self._single = b
+
     @staticmethod
-    def singleShot(ms, fn): fn()
+    def singleShot(ms, fn):
+        fn()
+
 
 class QThread(_QObject):
     def __init__(self, *a, **k):
         super().__init__()
-    def start(self): self.run()
-    def run(self): pass
-    def wait(self): pass
+
+    def start(self):
+        self.run()
+
+    def run(self):
+        pass
+
+    def wait(self):
+        pass
+
 
 def pyqtSignal(*types):
     return Signal()
+
 
 class QMovie(_QObject):
     def __init__(self, path):
         self.path = path
         self.frameChanged = Signal()
         self._current = 0
-    def start(self): pass
-    def stop(self): pass
-    def setScaledSize(self, s): pass
-    def currentFrameNumber(self): return self._current
+
+    def start(self):
+        pass
+
+    def stop(self):
+        pass
+
+    def setScaledSize(self, s):
+        pass
+
+    def currentFrameNumber(self):
+        return self._current
+
     def currentPixmap(self):
         class _P:
-            def isNull(self): return False
-            def width(self): return 120
-            def height(self): return 160
+            def isNull(self):
+                return False
+
+            def width(self):
+                return 120
+
+            def height(self):
+                return 160
+
             def scaled(self, w, h, *a):
                 class _P2:
-                    def width(self): return w
-                    def height(self): return h
+                    def width(self):
+                        return w
+
+                    def height(self):
+                        return h
+
                 return _P2()
+
         return _P()
+
 
 class QPoint:
     def __init__(self, x=0, y=0):
         self._x, self._y = x, y
-    def x(self): return self._x
-    def y(self): return self._y
+
+    def x(self):
+        return self._x
+
+    def y(self):
+        return self._y
+
 
 class QSize:
     def __init__(self, w, h):
         self._w, self._h = w, h
-    def width(self): return self._w
-    def height(self): return self._h
-    def __sub__(self, o): return QPoint(self._x - o.x(), self._y - o.y())
-    def manhattanLength(self): return abs(self._x) + abs(self._y)
+
+    def width(self):
+        return self._w
+
+    def height(self):
+        return self._h
+
+    def __sub__(self, o):
+        return QPoint(self._x - o.x(), self._y - o.y())
+
+    def manhattanLength(self):
+        return abs(self._x) + abs(self._y)
+
 
 class QPixmap:
     def __init__(self, *a):
         self._w = 300 if len(a) == 1 else a[0]
         self._h = 100 if len(a) == 1 else a[1]
-    def fill(self, c): pass
-    def isNull(self): return False
-    def width(self): return self._w
-    def height(self): return self._h
+
+    def fill(self, c):
+        pass
+
+    def isNull(self):
+        return False
+
+    def width(self):
+        return self._w
+
+    def height(self):
+        return self._h
+
     def scaled(self, w, h, *a):
         class _P:
-            def __init__(self): self._w = w; self._h = h
-            def width(self): return self._w
-            def height(self): return self._h
+            def __init__(self):
+                self._w = w
+                self._h = h
+
+            def width(self):
+                return self._w
+
+            def height(self):
+                return self._h
+
         return _P()
+
     def scaledToWidth(self, w, *a):
         class _P:
-            def width(self): return w
-            def height(self): return 100
+            def width(self):
+                return w
+
+            def height(self):
+                return 100
+
         return _P()
 
+
 class QPainter:
-    def __init__(self, *a): pass
-    def drawPixmap(self, *a): pass
-    def end(self): pass
+    def __init__(self, *a):
+        pass
+
+    def drawPixmap(self, *a):
+        pass
+
+    def end(self):
+        pass
+
 
 class QGraphicsOpacityEffect(_QObject):
-    def __init__(self, *a, **k): self._opacity = 0
-    def setOpacity(self, o): self._opacity = o
+    def __init__(self, *a, **k):
+        self._opacity = 0
+
+    def setOpacity(self, o):
+        self._opacity = o
+
 
 class QMessageBox:
     @staticmethod
-    def about(*a): pass
+    def about(*a):
+        pass
+
     @staticmethod
-    def information(*a): pass
+    def information(*a):
+        pass
+
     @staticmethod
-    def warning(*a): pass
+    def warning(*a):
+        pass
+
 
 class QIcon:
-    def __init__(self, *a): pass
+    def __init__(self, *a):
+        pass
+
 
 class QFileDialog(_QObject):
     @staticmethod
     def getOpenFileName(*a, **k):
-        return ('', '')
+        return ("", "")
+
 
 class QMenu(_QObject):
-    def addAction(self, a): pass
-    def addSeparator(self): pass
-    def exec_(self, pos): pass
+    def addAction(self, a):
+        pass
+
+    def addSeparator(self):
+        pass
+
+    def exec_(self, pos):
+        pass
+
 
 class QAction(_QObject):
     def __init__(self, *a, **k):
         self.triggered = Signal()
-    def setEnabled(self, b): pass
+
+    def setEnabled(self, b):
+        pass
+
 
 class QActionGroup(_QObject):
     def __init__(self, *a, **k):
         self._actions = []
-    def setExclusive(self, b): pass
-    def addAction(self, a): self._actions.append(a)
+
+    def setExclusive(self, b):
+        pass
+
+    def addAction(self, a):
+        self._actions.append(a)
+
 
 class _Enum:
     def __init__(self, **members):
         for k, v in members.items():
             setattr(self, k, v)
 
+
 class _QtConsts:
     WindowType = _Enum(FramelessWindowHint=1, WindowStaysOnTopHint=2, Tool=4, Window=8)
-    WidgetAttribute = _Enum(WA_TranslucentBackground=1, WA_DeleteOnClose=2,
-                            WA_TransparentForMouseEvents=3)
+    WidgetAttribute = _Enum(
+        WA_TranslucentBackground=1, WA_DeleteOnClose=2, WA_TransparentForMouseEvents=3
+    )
     TransformationMode = _Enum(SmoothTransformation=1)
     AspectRatioMode = _Enum(KeepAspectRatio=1)
     GlobalColor = _Enum(transparent=0)
@@ -340,59 +646,83 @@ class _QtConsts:
     TextInteractionFlag = _Enum(TextSelectableByMouse=1)
     AlignmentFlag = _Enum(AlignCenter=4)
 
+
 class _Qt:
     def __getattr__(self, name):
-        raise AttributeError(f'未在 mock 中定義 Qt.{name}，請補充')
+        raise AttributeError(f"未在 mock 中定義 Qt.{name}，請補充")
+
 
 class _QtModule:
     Qt = _QtConsts()
 
+
+# [AI-NOTE][功能區塊] 注入假 PyQt6 子模組至 sys.modules 並匯入目標模組 pet
 def _build_pkg(name):
     pkg = types.ModuleType(name)
     sys.modules[name] = pkg
     return pkg
 
-qw = _build_pkg('PyQt6.QtWidgets')
-for n in ['QApplication', 'QLabel', 'QMenu', 'QAction', 'QWidget',
-          'QGraphicsOpacityEffect', 'QMessageBox', 'QScrollArea',
-          'QLineEdit', 'QPushButton', 'QVBoxLayout', 'QHBoxLayout',
-          'QGridLayout', 'QStackedWidget', 'QTimeEdit', 'QSpinBox',
-          'QCheckBox', 'QFileDialog']:
+
+qw = _build_pkg("PyQt6.QtWidgets")
+for n in [
+    "QApplication",
+    "QLabel",
+    "QMenu",
+    "QAction",
+    "QWidget",
+    "QGraphicsOpacityEffect",
+    "QMessageBox",
+    "QScrollArea",
+    "QLineEdit",
+    "QPushButton",
+    "QVBoxLayout",
+    "QHBoxLayout",
+    "QGridLayout",
+    "QStackedWidget",
+    "QTimeEdit",
+    "QSpinBox",
+    "QCheckBox",
+    "QFileDialog",
+]:
     setattr(qw, n, globals()[n])
 
-qc = _build_pkg('PyQt6.QtCore')
-setattr(qc, 'Qt', _QtConsts())
-setattr(qc, 'QTimer', QTimer)
-setattr(qc, 'QPoint', QPoint)
-setattr(qc, 'QSize', QSize)
-setattr(qc, 'QThread', QThread)
-setattr(qc, 'QObject', _QObject)
-setattr(qc, 'pyqtSignal', pyqtSignal)
+qc = _build_pkg("PyQt6.QtCore")
+setattr(qc, "Qt", _QtConsts())
+setattr(qc, "QTimer", QTimer)
+setattr(qc, "QPoint", QPoint)
+setattr(qc, "QSize", QSize)
+setattr(qc, "QThread", QThread)
+setattr(qc, "QObject", _QObject)
+setattr(qc, "pyqtSignal", pyqtSignal)
 
-qg = _build_pkg('PyQt6.QtGui')
-setattr(qg, 'QPixmap', QPixmap)
-setattr(qg, 'QMovie', QMovie)
-setattr(qg, 'QPainter', QPainter)
-setattr(qg, 'QIcon', QIcon)
-setattr(qg, 'QAction', QAction)
-setattr(qg, 'QActionGroup', QActionGroup)
+qg = _build_pkg("PyQt6.QtGui")
+setattr(qg, "QPixmap", QPixmap)
+setattr(qg, "QMovie", QMovie)
+setattr(qg, "QPainter", QPainter)
+setattr(qg, "QIcon", QIcon)
+setattr(qg, "QAction", QAction)
+setattr(qg, "QActionGroup", QActionGroup)
 
 import pet
 
+# [AI-NOTE][功能區塊] 基礎初始化與設定檔讀寫測試：驗證 GIF 數量、預設狀態、座標偏移、設定檔與 Gemini 範本欄位
 # ---------- 邏輯測試 ----------
 ok = True
 
+
 def check(name, cond):
     global ok
-    print(('PASS' if cond else 'FAIL'), name)
-    if not cond: ok = False
+    print(("PASS" if cond else "FAIL"), name)
+    if not cond:
+        ok = False
+
 
 # 清掉上次執行遺留的設定，保證"預設縮放=1.0"等斷言確定性
-_settings_path = os.path.join(_PROJECT_ROOT, 'config', '設定.json')
+_settings_path = os.path.join(_PROJECT_ROOT, "config", "設定.json")
 if os.path.exists(_settings_path):
     os.remove(_settings_path)
 
-app = QApplication(['pet'])
+app = QApplication(["pet"])
 _original_monitor_start = pet.InputMonitor.start
 pet.InputMonitor.start = lambda self: False
 try:
@@ -400,67 +730,80 @@ try:
 finally:
     pet.InputMonitor.start = _original_monitor_start
 
-check('gif_files 數量 = 7', len(p.gif_files) == 7)
-check('預設待機 gif 是 待機.gif', p.gif_files[p.current_gif_index].endswith('待機.gif'))
-check('預設縮放 = 1.0', p.scale_factor == 1.0)
-check('座標偏移已載入', '拿筆待機.gif' in p.offsets)
-check('輸入計數列只顯示數字', p._input_counter_strip.text() == '0')
+check("gif_files 數量 = 5", len(p.gif_files) == 5)
+check("預設待機 gif 是 待機.gif", p.gif_files[p.current_gif_index].endswith("待機.gif"))
+check("預設縮放 = 1.0", p.scale_factor == 1.0)
+check("座標偏移已載入", "待機.gif" in p.offsets)
+check("輸入計數列只顯示數字", p._input_counter_strip.text() == "0")
 
 # 設定讀寫
 p._pos = (555, 666)
 p.scale_factor = 1.5
 p.save_settings()
-data = json.load(open(p.settings_file, encoding='utf-8'))
-check('儲存位置 x=555', data['x'] == 555)
-check('儲存位置 y=666', data['y'] == 666)
-check('儲存縮放 1.5', data['scale'] == 1.5)
+data = json.load(open(p.settings_file, encoding="utf-8"))
+check("儲存位置 x=555", data["x"] == 555)
+check("儲存位置 y=666", data["y"] == 666)
+check("儲存縮放 1.5", data["scale"] == 1.5)
 
 # AI 聊天
-check('AI 配置已生成檔案', os.path.exists(os.path.join(p._config_dir, pet.AI_CONFIG_FILE)))
-check('AI 配置包含 api_key 欄位', 'api_key' in p.ai_config)
-check('AI 配置包含 base_url 欄位', 'base_url' in p.ai_config)
-check('預設 API 為 Gemini 原生端點',
-    pet.AI_CONFIG_TEMPLATE['base_url'] ==
-    'https://generativelanguage.googleapis.com/v1beta')
-check('預設文字與視覺模型為 Gemini 3.5 Flash',
-    pet.AI_CONFIG_TEMPLATE['model'] == 'gemini-3.5-flash'
-    and pet.AI_CONFIG_TEMPLATE['vision_model'] == 'gemini-3.5-flash')
-check('預設提示詞支援繁體中文與英文',
-    '繁體中文回答' in pet.AI_CONFIG_TEMPLATE['system_prompt']
-    and '英文回答' in pet.AI_CONFIG_TEMPLATE['system_prompt'])
+check(
+    "AI 配置已生成檔案", os.path.exists(os.path.join(p._config_dir, pet.AI_CONFIG_FILE))
+)
+check("AI 配置包含 api_key 欄位", "api_key" in p.ai_config)
+check("AI 配置包含 base_url 欄位", "base_url" in p.ai_config)
+check(
+    "預設 API 為 Gemini 原生端點",
+    pet.AI_CONFIG_TEMPLATE["base_url"]
+    == "https://generativelanguage.googleapis.com/v1beta",
+)
+check(
+    "預設文字與視覺模型為 Gemini 3.5 Flash",
+    pet.AI_CONFIG_TEMPLATE["model"] == "gemini-3.5-flash"
+    and pet.AI_CONFIG_TEMPLATE["vision_model"] == "gemini-3.5-flash",
+)
+check(
+    "預設提示詞支援繁體中文與英文",
+    "繁體中文回答" in pet.AI_CONFIG_TEMPLATE["system_prompt"]
+    and "英文回答" in pet.AI_CONFIG_TEMPLATE["system_prompt"],
+)
 
+# [AI-NOTE][功能區塊] 輸入計數、插圖獎勵與 InputMonitor 測試：驗證 50 次門檻、GIF 切換與還原，以及僅統計按下事件
 _input_count = 0
 for _ in range(49):
     _input_count, _reward_due = pet.advance_input_count(_input_count)
-check('49 次輸入尚未兌換插圖', _input_count == 49 and not _reward_due)
+check("49 次輸入尚未兌換插圖", _input_count == 49 and not _reward_due)
 _input_count, _reward_due = pet.advance_input_count(_input_count)
-check('第 50 次輸入兌換插圖並重設計數', _input_count == 0 and _reward_due)
+check("第 50 次輸入兌換插圖並重設計數", _input_count == 0 and _reward_due)
 
 p.input_count = 49
 _reward_calls = []
 p.show_input_illustration = lambda: _reward_calls.append(True)
 p.record_input_event()
-check('第 50 次實際輸入觸發插圖',
-      p.input_count == 0 and len(_reward_calls) == 1
-      and p._input_counter_strip.text() == '0')
+check(
+    "第 50 次實際輸入觸發插圖",
+    p.input_count == 0
+    and len(_reward_calls) == 1
+    and p._input_counter_strip.text() == "0",
+)
 del p.show_input_illustration
 
 with tempfile.TemporaryDirectory() as temp_dir:
-    _pics_dir = os.path.join(temp_dir, 'assets', 'pics')
+    _pics_dir = os.path.join(temp_dir, "assets", "pics")
     os.makedirs(_pics_dir)
-    open(os.path.join(_pics_dir, 'sample.png'), 'wb').close()
+    open(os.path.join(_pics_dir, "sample.png"), "wb").close()
     _saved_resource_path = p._resource_path
     _saved_asset_path = p._asset_path
     try:
         p._resource_path = temp_dir
-        p._asset_path = os.path.join(temp_dir, 'assets')
+        p._asset_path = os.path.join(temp_dir, "assets")
         p.switch_to_gif(0)
         p.show_input_illustration()
-        check('產生插圖時切換到連續繪製 GIF',
-              p.current_gif_index == 5
-              and p._input_illustration_timer._started == 5000)
+        check(
+            "產生插圖時切換到連續繪製 GIF",
+            p.current_gif_index == 3 and p._input_illustration_timer._started == 5000,
+        )
         p._finish_input_illustration()
-        check('繪圖 GIF 播放後恢復原本動作', p.current_gif_index == 0)
+        check("繪圖 GIF 播放後恢復原本動作", p.current_gif_index == 0)
     finally:
         p._resource_path = _saved_resource_path
         p._asset_path = _saved_asset_path
@@ -468,81 +811,116 @@ with tempfile.TemporaryDirectory() as temp_dir:
         if p._input_reward_popup is not None:
             p._input_reward_popup.close()
 
+
 class _InputSignal:
-    def __init__(self): self.count = 0
-    def emit(self): self.count += 1
+    def __init__(self):
+        self.count = 0
+
+    def emit(self):
+        self.count += 1
+
 
 _signal = _InputSignal()
-_bridge = type('_Bridge', (), {'input_detected': _signal})()
+_bridge = type("_Bridge", (), {"input_detected": _signal})()
 _monitor = pet.InputMonitor(_bridge)
-_monitor._on_key_press('sensitive-key-value')
-_monitor._on_mouse_click(123, 456, 'left-button', False)
-_monitor._on_mouse_click(123, 456, 'left-button', True)
-check('輸入監聽只計算按下事件', _signal.count == 2)
+_monitor._on_key_press("sensitive-key-value")
+_monitor._on_mouse_click(123, 456, "left-button", False)
+_monitor._on_mouse_click(123, 456, "left-button", True)
+check("輸入監聽只計算按下事件", _signal.count == 2)
 
+# [AI-NOTE][功能區塊] 上層目錄 API 設定備援與 ERROR.TXT 脫敏日誌測試：驗證原始碼上層讀取與金鑰遮蔽
 with tempfile.TemporaryDirectory() as temp_dir:
     parent_config_path = os.path.join(temp_dir, pet.AI_CONFIG_FILE)
-    nested_source_dir = os.path.join(temp_dir, '-')
+    nested_source_dir = os.path.join(temp_dir, "-")
     os.mkdir(nested_source_dir)
-    with open(parent_config_path, 'w', encoding='utf-8') as f:
-        json.dump({'api_key': 'test-key', 'model': 'test-model'}, f)
+    with open(parent_config_path, "w", encoding="utf-8") as f:
+        json.dump({"api_key": "test-key", "model": "test-model"}, f)
     saved_data_dir = p._data_dir
     saved_resource_path = p._resource_path
     saved_config_dir = p._config_dir
     try:
         p._data_dir = nested_source_dir
         p._resource_path = nested_source_dir
-        p._config_dir = os.path.join(nested_source_dir, 'config')
+        p._config_dir = os.path.join(nested_source_dir, "config")
         fallback_config = p.load_ai_config()
-        check('原始碼啟動可讀取上一層 API 設定',
-              fallback_config.get('api_key') == 'test-key'
-              and fallback_config.get('model') == 'test-model')
+        check(
+            "原始碼啟動可讀取上一層 API 設定",
+            fallback_config.get("api_key") == "test-key"
+            and fallback_config.get("model") == "test-model",
+        )
     finally:
         p._data_dir = saved_data_dir
         p._resource_path = saved_resource_path
         p._config_dir = saved_config_dir
 
     with tempfile.TemporaryDirectory() as temp_dir:
-        error_log_path = os.path.join(temp_dir, 'ERROR.TXT')
-        worker = pet.AIWorker('https://api.example.test/v1', 'dummy-test-key',
-                              'test-model', [], log_path=error_log_path)
-        worker._write_error_log(RuntimeError('request failed: dummy-test-key'))
-        error_log = open(error_log_path, encoding='utf-8').read()
-        check('AI 錯誤記錄包含模型與端點',
-              'test-model' in error_log
-              and 'https://api.example.test/v1' in error_log)
-        check('AI 錯誤記錄會遮蔽 API 金鑰',
-              'dummy-test-key' not in error_log and '[REDACTED]' in error_log)
+        error_log_path = os.path.join(temp_dir, "ERROR.TXT")
+        worker = pet.AIWorker(
+            "https://api.example.test/v1",
+            "dummy-test-key",
+            "test-model",
+            [],
+            log_path=error_log_path,
+        )
+        worker._write_error_log(RuntimeError("request failed: dummy-test-key"))
+        error_log = open(error_log_path, encoding="utf-8").read()
+        check(
+            "AI 錯誤記錄包含模型與端點",
+            "test-model" in error_log and "https://api.example.test/v1" in error_log,
+        )
+        check(
+            "AI 錯誤記錄會遮蔽 API 金鑰",
+            "dummy-test-key" not in error_log and "[REDACTED]" in error_log,
+        )
 
+# [AI-NOTE][功能區塊] Gemini 原生 API 請求與回應模擬測試：替換 urlopen 驗證端點 URL、角色映射、圖片 inlineData、逾時與回應解析
 import ai as ai_module
 
 _original_urlopen = ai_module.urllib.request.urlopen
 _captured_requests = []
 
+
 class _FakeResponse:
-    def __enter__(self): return self
-    def __exit__(self, *args): pass
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        pass
+
     def read(self):
-        return json.dumps({'candidates': [{'content': {'parts': [{'text': 'Gemini 回覆'}]}}]}).encode()
+        return json.dumps(
+            {"candidates": [{"content": {"parts": [{"text": "Gemini 回覆"}]}}]}
+        ).encode()
+
 
 def _fake_urlopen(request, timeout):
     _captured_requests.append((request, timeout))
     return _FakeResponse()
 
+
 ai_module.urllib.request.urlopen = _fake_urlopen
 try:
     _worker = pet.AIWorker(
-        'https://generativelanguage.googleapis.com/v1beta', 'dummy-key',
-        'gemini-3.5-flash', [
-            {'role': 'system', 'content': '使用繁體中文回答'},
-            {'role': 'user', 'content': '你好'},
-            {'role': 'assistant', 'content': '你好呀'},
-            {'role': 'user', 'content': [
-                {'type': 'image_url', 'image_url': {
-                    'url': 'data:image/png;base64,aW1hZ2U='}},
-                {'type': 'text', 'text': '圖片裡有什麼？'},
-            ]},
-        ], log_path=os.path.join(tempfile.gettempdir(), 'unused-error-test.txt'))
+        "https://generativelanguage.googleapis.com/v1beta",
+        "dummy-key",
+        "gemini-3.5-flash",
+        [
+            {"role": "system", "content": "使用繁體中文回答"},
+            {"role": "user", "content": "你好"},
+            {"role": "assistant", "content": "你好呀"},
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": "data:image/png;base64,aW1hZ2U="},
+                    },
+                    {"type": "text", "text": "圖片裡有什麼？"},
+                ],
+            },
+        ],
+        log_path=os.path.join(tempfile.gettempdir(), "unused-error-test.txt"),
+    )
     _reply = []
     _worker.finished.connect(lambda text, error: _reply.append((text, error)))
     _worker.run()
@@ -550,53 +928,61 @@ finally:
     ai_module.urllib.request.urlopen = _original_urlopen
 
 _request, _timeout = _captured_requests[0]
-_payload = json.loads(_request.data.decode('utf-8'))
-check('Gemini 使用 generateContent 原生端點',
-      '/models/gemini-3.5-flash:generateContent?key=dummy-key' in _request.full_url)
-check('Gemini 請求轉換 system 與 assistant 角色',
-      _payload['systemInstruction']['parts'][0]['text'] == '使用繁體中文回答'
-      and _payload['contents'][1]['role'] == 'model')
-check('Gemini 請求轉換 base64 圖片格式',
-      _payload['contents'][2]['parts'][0]['inlineData']['mimeType'] == 'image/png'
-      and _payload['contents'][2]['parts'][0]['inlineData']['data'] == 'aW1hZ2U=')
-check('Gemini 請求逾時採用正常專案設定', _timeout == 60)
-check('Gemini 回覆解析成功', _reply == [('Gemini 回覆', '')])
+_payload = json.loads(_request.data.decode("utf-8"))
+check(
+    "Gemini 使用 generateContent 原生端點",
+    "/models/gemini-3.5-flash:generateContent?key=dummy-key" in _request.full_url,
+)
+check(
+    "Gemini 請求轉換 system 與 assistant 角色",
+    _payload["systemInstruction"]["parts"][0]["text"] == "使用繁體中文回答"
+    and _payload["contents"][1]["role"] == "model",
+)
+check(
+    "Gemini 請求轉換 base64 圖片格式",
+    _payload["contents"][2]["parts"][0]["inlineData"]["mimeType"] == "image/png"
+    and _payload["contents"][2]["parts"][0]["inlineData"]["data"] == "aW1hZ2U=",
+)
+check("Gemini 請求逾時採用正常專案設定", _timeout == 60)
+check("Gemini 回覆解析成功", _reply == [("Gemini 回覆", "")])
 
+# [AI-NOTE][功能區塊] 稱謂提示詞、歷史裁剪、短氣泡、圖片題與思考表情測試
 # ============ 使用者性別與稱謂 ============
 _gender_file = os.path.join(p._config_dir, pet.GENDER_FILE)
 _gender_backup = None
 if os.path.exists(_gender_file):
-    _gender_backup = open(_gender_file, encoding='utf-8').read()
+    _gender_backup = open(_gender_file, encoding="utf-8").read()
     os.remove(_gender_file)
-check('未設定性別時返回 None', p._load_gender() is None)
-p.set_gender('女')
-check('設定性別後已儲存', p._load_gender() == '女')
-_female_addr = pet.GENDER_ADDRESS['女']
-check('女性稱謂不為空', bool(_female_addr))
-check('女性提示詞含稱謂', _female_addr in p._build_system_prompt())
-p.set_gender('男')
-_male_addr = pet.GENDER_ADDRESS['男']
-check('男性稱謂不為空', bool(_male_addr))
-check('男性提示詞含稱謂', _male_addr in p._build_system_prompt())
-check('男女稱謂不同', _male_addr != _female_addr)
+check("未設定性別時返回 None", p._load_gender() is None)
+p.set_gender("女")
+check("設定性別後已儲存", p._load_gender() == "女")
+_female_addr = pet.GENDER_ADDRESS["女"]
+check("女性稱謂不為空", bool(_female_addr))
+check("女性提示詞含稱謂", _female_addr in p._build_system_prompt())
+p.set_gender("男")
+_male_addr = pet.GENDER_ADDRESS["男"]
+check("男性稱謂不為空", bool(_male_addr))
+check("男性提示詞含稱謂", _male_addr in p._build_system_prompt())
+check("男女稱謂不同", _male_addr != _female_addr)
 p.gender = None
-check('未設性別時叫"共犯"', '共犯' in p._build_system_prompt())
+check('未設性別時叫"主人"', "主人" in p._build_system_prompt())
 if _gender_backup is None:
     if os.path.exists(_gender_file):
         os.remove(_gender_file)
 else:
-    open(_gender_file, 'w', encoding='utf-8').write(_gender_backup)
+    open(_gender_file, "w", encoding="utf-8").write(_gender_backup)
 
 
-history = [{'role': 'system', 'content': 's'}] + \
-          [{'role': 'user', 'content': str(i)} for i in range(5)]
+history = [{"role": "system", "content": "s"}] + [
+    {"role": "user", "content": str(i)} for i in range(5)
+]
 t = pet.trim_history(history, 3)
-check('trim_history 保留 system', len(t) == 4 and t[0]['role'] == 'system')
-check('trim_history 只留最近3條', t[-1]['content'] == '4')
-check('trim_history 空列表返回空', pet.trim_history([], 5) == [])
+check("trim_history 保留 system", len(t) == 4 and t[0]["role"] == "system")
+check("trim_history 只留最近3條", t[-1]["content"] == "4")
+check("trim_history 空列表返回空", pet.trim_history([], 5) == [])
 
-bubble = pet.SpeechBubble('測試氣泡', pet.QPoint(0, 0), on_click=lambda: None)
-check('氣泡已建立並顯示', bubble.isVisible() if hasattr(bubble, 'isVisible') else True)
+bubble = pet.SpeechBubble("測試氣泡", pet.QPoint(0, 0), on_click=lambda: None)
+check("氣泡已建立並顯示", bubble.isVisible() if hasattr(bubble, "isVisible") else True)
 bubble.close()
 
 # open_chat 無 key 時不應建立視窗，使用隔離目錄避免讀取真實 API 設定
@@ -610,7 +996,7 @@ with tempfile.TemporaryDirectory() as _config_dir:
         p._resource_path = _config_dir
         p._config_dir = _config_dir
         p.open_chat()
-        check('未配置 key 時不開啟聊天視窗', p.chat_window is None)
+        check("未配置 key 時不開啟聊天視窗", p.chat_window is None)
     finally:
         p._data_dir = _saved_data_dir
         p._resource_path = _saved_resource_path
@@ -618,31 +1004,34 @@ with tempfile.TemporaryDirectory() as _config_dir:
         p.ai_config = _ai_backup
 
 # 圖片題解答
-_tmp_img = os.path.join(os.path.dirname(os.path.abspath(pet.__file__)), '_tmp_test.jpg')
-with open(_tmp_img, 'w') as f:
-    f.write('fake-image-bytes')
+_tmp_img = os.path.join(os.path.dirname(os.path.abspath(pet.__file__)), "_tmp_test.jpg")
+with open(_tmp_img, "w") as f:
+    f.write("fake-image-bytes")
 _win = pet.AIChatWindow(p, dict(_ai_backup))
-_img_content = _win._build_image_content((_tmp_img, 'image/jpeg'), '解這道題')
-check('圖片訊息是 content 列表', isinstance(_img_content, list))
-check('圖片訊息含 image_url', _img_content[0]['type'] == 'image_url')
-check('圖片訊息 base64 字首正確', _img_content[0]['image_url']['url']
-      .startswith('data:image/jpeg;base64,'))
-check('圖片訊息附帶題目文字', _img_content[-1]['text'] == '解這道題')
+_img_content = _win._build_image_content((_tmp_img, "image/jpeg"), "解這道題")
+check("圖片訊息是 content 列表", isinstance(_img_content, list))
+check("圖片訊息含 image_url", _img_content[0]["type"] == "image_url")
+check(
+    "圖片訊息 base64 字首正確",
+    _img_content[0]["image_url"]["url"].startswith("data:image/jpeg;base64,"),
+)
+check("圖片訊息附帶題目文字", _img_content[-1]["text"] == "解這道題")
 _win.close()
 os.remove(_tmp_img)
 
 # AI 思考表情切換
 p.switch_to_gif(0)
 p.set_thinking(True)
-check('思考中切到 思考.gif(2)', p.current_gif_index == 2)
+check("思考中切到 思考.gif(2)", p.current_gif_index == 2)
 p.set_thinking(False)
-check('思考結束恢復待機(0)', p.current_gif_index == 0)
+check("思考結束恢復待機(0)", p.current_gif_index == 0)
 p.switch_to_gif(1)
 p.set_thinking(True)
-check('再次思考切到 思考.gif(2)', p.current_gif_index == 2)
+check("再次思考切到 思考.gif(2)", p.current_gif_index == 2)
 p.set_thinking(False)
-check('思考結束恢復之前的表情', p.current_gif_index == 1)
+check("思考結束恢復之前的表情", p.current_gif_index == 1)
 
+# [AI-NOTE][功能區塊] 鬧鐘與倒計時排程測試：驗證單次／重複觸發、防同日重複、刪除、視窗開關與已銷毀彈窗安全跳過
 # ============ 定時提醒（鬧鐘 / 倒計時） ============
 mgr = p.alarm_manager
 mgr._sound_enabled = False  # 測試時不出聲
@@ -651,50 +1040,53 @@ mgr._popups = []
 mgr.save()
 
 now = time.localtime()
-mgr.add_clock('每天', now.tm_hour, now.tm_min, True)
-mgr.add_countdown('倒計時', 1)
-mgr.alarms[-1]['seconds'] = 1
-mgr.add_countdown('長倒計時', 1)
-mgr.add_clock('一次性', now.tm_hour, now.tm_min, False)
-check('鬧鐘管理器已建立', mgr is not None)
-check('新增後共 4 個', len(mgr.alarms) == 4)
-check('倒計時按分鐘換算成秒', mgr.alarms[1]['seconds'] == 1)
+mgr.add_clock("每天", now.tm_hour, now.tm_min, True)
+mgr.add_countdown("倒計時", 1)
+mgr.alarms[-1]["seconds"] = 1
+mgr.add_countdown("長倒計時", 1)
+mgr.add_clock("一次性", now.tm_hour, now.tm_min, False)
+check("鬧鐘管理器已建立", mgr is not None)
+check("新增後共 4 個", len(mgr.alarms) == 4)
+check("倒計時按分鐘換算成秒", mgr.alarms[1]["seconds"] == 1)
 
 _pop0 = len(mgr._popups)
 mgr._tick()
-check('單次鬧鐘到點標記完成', mgr.alarms[-1].get('done'))
-check('重複鬧鐘記錄當天', mgr.alarms[0].get('last_day') is not None)
-check('重複鬧鐘未標記完成', not mgr.alarms[0].get('done'))
-check('倒計時到點標記完成', mgr.alarms[1].get('done'))
-check('到點觸發彈窗 +3', len(mgr._popups) == _pop0 + 3)
-check('長倒計時仍進行中', not mgr.alarms[2].get('done'))
+check("單次鬧鐘到點標記完成", mgr.alarms[-1].get("done"))
+check("重複鬧鐘記錄當天", mgr.alarms[0].get("last_day") is not None)
+check("重複鬧鐘未標記完成", not mgr.alarms[0].get("done"))
+check("倒計時到點標記完成", mgr.alarms[1].get("done"))
+check("到點觸發彈窗 +3", len(mgr._popups) == _pop0 + 3)
+check("長倒計時仍進行中", not mgr.alarms[2].get("done"))
 
 _pop1 = len(mgr._popups)
 mgr._tick()
-check('同一天不重複彈窗', len(mgr._popups) == _pop1)
-check('長倒計時每秒遞減', mgr.alarms[2]['seconds'] == 58)
+check("同一天不重複彈窗", len(mgr._popups) == _pop1)
+check("長倒計時每秒遞減", mgr.alarms[2]["seconds"] == 58)
 
-_aid = mgr.alarms[0]['id']
+_aid = mgr.alarms[0]["id"]
 mgr.remove(_aid)
-check('刪除鬧鐘後剩 3 個', len(mgr.alarms) == 3)
+check("刪除鬧鐘後剩 3 個", len(mgr.alarms) == 3)
 
 p.open_alarm_window()
-check('開啟定時提醒視窗', p.alarm_window is not None)
+check("開啟定時提醒視窗", p.alarm_window is not None)
 if p.alarm_window is not None:
     p.alarm_window.close()
-check('關閉視窗後引用置空', p.alarm_window is None)
+check("關閉視窗後引用置空", p.alarm_window is None)
 mgr.alarms = []
 mgr.save()
+
 
 # 已關閉並銷燬的彈窗不應導致報錯
 class _DeadPopup:
     def isHidden(self):
-        raise RuntimeError('wrapped C/C++ object has been deleted')
+        raise RuntimeError("wrapped C/C++ object has been deleted")
+
+
 mgr._popups = [_DeadPopup()]
-mgr.show_popup('測試', '內容')
-check('已銷燬彈窗被安全跳過', len(mgr._popups) == 1)
+mgr.show_popup("測試", "內容")
+check("已銷燬彈窗被安全跳過", len(mgr._popups) == 1)
 mgr._popups = []
 
 print()
-print('ALL PASSED' if ok else 'SOME FAILED')
+print("ALL PASSED" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)
