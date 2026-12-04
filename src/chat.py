@@ -4,6 +4,8 @@
 import base64
 import os
 import time
+import xml.etree.ElementTree as ET
+import zipfile
 
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
@@ -21,6 +23,20 @@ from PyQt6.QtWidgets import (
 
 from ai import AIWorker, trim_history
 from dialogs import show_topmost_message
+
+MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024
+IMAGE_MIME_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".bmp": "image/bmp",
+    ".gif": "image/gif",
+}
+TEXT_ATTACHMENT_EXTENSIONS = {".txt", ".md", ".csv", ".json"}
+SUPPORTED_ATTACHMENT_EXTENSIONS = set(IMAGE_MIME_TYPES) | {
+    ".pdf",
+    ".docx",
+} | TEXT_ATTACHMENT_EXTENSIONS
 
 
 # [AI-NOTE][功能區塊] 桌寵回覆短氣泡（SpeechBubble）：於桌寵右上方顯示可自訂配色的短訊（預設白底），支援自訂停留時間、即時換色、淡入淡出與點擊回呼
@@ -136,6 +152,7 @@ class AIChatWindow(QWidget):
         self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint)
         self.setWindowTitle("🍵 和照顧員聊天")
         self.setFixedSize(360, 480)
+        self.setAcceptDrops(True)
         self.setStyleSheet("font-size: 13px; background: #ffe4f1; color: black;")
 
         layout = QVBoxLayout(self)
@@ -144,10 +161,12 @@ class AIChatWindow(QWidget):
 
         self._scroll = QScrollArea(self)
         self._scroll.setWidgetResizable(True)
+        self._scroll.setAcceptDrops(False)
         self._scroll.setStyleSheet(
             "QScrollArea { background: transparent; border: none; }"
         )
         self._messages_host = QWidget()
+        self._messages_host.setAcceptDrops(False)
         self._messages_layout = QVBoxLayout(self._messages_host)
         self._messages_layout.setContentsMargins(4, 4, 4, 4)
         self._messages_layout.setSpacing(6)
@@ -159,11 +178,12 @@ class AIChatWindow(QWidget):
         input_layout = QHBoxLayout(input_row)
         input_layout.setContentsMargins(0, 0, 0, 0)
         input_layout.setSpacing(6)
-        self._attach_btn = QPushButton("圖片", input_row)
+        self._attach_btn = QPushButton("附件", input_row)
         self._attach_btn.setStyleSheet("color: black;")
         self._attach_btn.clicked.connect(self.attach_image)
         input_layout.addWidget(self._attach_btn)
         self._input = QLineEdit(input_row)
+        self._input.setAcceptDrops(False)
         self._input.setPlaceholderText("輸入問題，回車傳送…")
         self._input.setStyleSheet("placeholder-text-color: black; color: black;")
         self._input.returnPressed.connect(self.send)
@@ -174,47 +194,194 @@ class AIChatWindow(QWidget):
         input_layout.addWidget(self._send_btn)
         layout.addWidget(input_row)
 
-        self._pending_image = None
+        self._pending_attachment = None
         self._add_message(
             "assistant",
             "✨ 你好呀，慢慢來沒關係喔～有什麼想聊的或需要幫忙的，都可以告訴我。",
         )
 
-    # [AI-NOTE][功能區塊] 圖片附加與多模態訊息建構：開啟檔案選取器推斷 MIME、將圖片轉 Base64 Data URL，並渲染對話氣泡
+    # [AI-NOTE][功能區塊] 聊天附件處理：支援檔案選取與拖放，圖片/PDF 作為 inline data，DOCX 與文字檔抽取文字
     def attach_image(self):
-        """選擇一張題目圖片附加到下次傳送"""
+        """選擇一個圖片或文件附件。"""
         path, _ = QFileDialog.getOpenFileName(
-            self, "選擇題目圖片", "", "圖片檔案 (*.png *.jpg *.jpeg *.bmp *.gif)"
+            self,
+            "選擇圖片或文件",
+            "",
+            "支援的檔案 (*.png *.jpg *.jpeg *.bmp *.gif *.pdf *.docx *.txt *.md *.csv *.json)",
         )
         if not path:
             return
-        ext = os.path.splitext(path)[1].lstrip(".").lower()
-        mime = {
-            "png": "image/png",
-            "jpg": "image/jpeg",
-            "jpeg": "image/jpeg",
-            "bmp": "image/bmp",
-            "gif": "image/gif",
-        }.get(ext, "image/png")
-        self._pending_image = (path, mime)
-        self._input.setPlaceholderText("已附加圖片，可輸入問題後傳送")
-        self._input.setFocus()
+        self.attach_file(path)
 
-    def _build_image_content(self, image, text):
-        """把圖片轉成 OpenAI 相容的 content 列表"""
-        path, mime = image
+    def attach_file(self, path):
+        """檢查並附加一個支援的圖片或文件。"""
+        extension = os.path.splitext(path)[1].lower()
+        if extension not in SUPPORTED_ATTACHMENT_EXTENSIONS:
+            show_topmost_message(
+                self,
+                "不支援的附件",
+                "請使用圖片、PDF、DOCX、TXT、MD、CSV 或 JSON 檔案。",
+                QMessageBox.Icon.Warning,
+            )
+            return False
+        try:
+            file_size = os.path.getsize(path)
+        except OSError as error:
+            show_topmost_message(
+                self, "無法讀取附件", str(error), QMessageBox.Icon.Warning
+            )
+            return False
+        if file_size > MAX_ATTACHMENT_BYTES:
+            show_topmost_message(
+                self,
+                "附件太大",
+                "附件需小於 15 MB，請縮小檔案後再試。",
+                QMessageBox.Icon.Warning,
+            )
+            return False
+
+        if extension in IMAGE_MIME_TYPES or extension == ".pdf":
+            self._pending_attachment = {
+                "kind": "inline",
+                "path": path,
+                "mime_type": IMAGE_MIME_TYPES.get(extension, "application/pdf"),
+                "name": os.path.basename(path),
+            }
+        else:
+            try:
+                if extension == ".docx":
+                    content = self._extract_docx_text(path)
+                else:
+                    with open(path, "r", encoding="utf-8-sig") as attachment_file:
+                        content = attachment_file.read()
+            except (
+                OSError,
+                UnicodeError,
+                ValueError,
+                KeyError,
+                zipfile.BadZipFile,
+                ET.ParseError,
+            ) as error:
+                show_topmost_message(
+                    self,
+                    "無法讀取文件",
+                    "文件內容無法解析：{}".format(error),
+                    QMessageBox.Icon.Warning,
+                )
+                return False
+            if not content.strip():
+                show_topmost_message(
+                    self,
+                    "文件沒有文字",
+                    "這個文件沒有可讀取的文字內容。",
+                    QMessageBox.Icon.Warning,
+                )
+                return False
+            self._pending_attachment = {
+                "kind": "text",
+                "content": content,
+                "name": os.path.basename(path),
+            }
+
+        self._input.setPlaceholderText(
+            "已附加 {}，可輸入問題後傳送".format(os.path.basename(path))
+        )
+        self._input.setFocus()
+        return True
+
+    @staticmethod
+    def _extract_docx_text(path):
+        """依段落順序從 DOCX 的 document.xml 抽取文字。"""
+        with zipfile.ZipFile(path) as document:
+            xml_info = document.getinfo("word/document.xml")
+            if xml_info.file_size > MAX_ATTACHMENT_BYTES:
+                raise ValueError("文件文字內容超過限制")
+            root = ET.fromstring(document.read("word/document.xml"))
+        namespace = {
+            "word": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        }
+        paragraphs = []
+        for paragraph in root.findall(".//word:p", namespace):
+            text = "".join(
+                node.text or "" for node in paragraph.findall(".//word:t", namespace)
+            )
+            if text:
+                paragraphs.append(text)
+        return "\n".join(paragraphs)
+
+    def dragEnterEvent(self, event):
+        if event.mimeData().hasUrls() and any(
+            url.isLocalFile() for url in event.mimeData().urls()
+        ):
+            event.acceptProposedAction()
+            return
+        event.ignore()
+
+    def dropEvent(self, event):
+        paths = [
+            url.toLocalFile()
+            for url in event.mimeData().urls()
+            if url.isLocalFile()
+        ]
+        if len(paths) == 1 and self.attach_file(paths[0]):
+            event.acceptProposedAction()
+            return
+        if len(paths) > 1:
+            show_topmost_message(
+                self,
+                "一次只能附加一個檔案",
+                "請一次拖入一個圖片或文件。",
+                QMessageBox.Icon.Warning,
+            )
+        event.ignore()
+
+    def _build_attachment_content(self, attachment, text):
+        """將附件及提問轉成 API 可處理的 content 列表。"""
+        name = attachment["name"]
+        if attachment["kind"] == "text":
+            return [
+                {
+                    "type": "text",
+                    "text": "附件文件：{}\n{}".format(name, attachment["content"]),
+                },
+                {"type": "text", "text": text or "請閱讀並整理這份文件。"},
+            ]
+
+        path = attachment["path"]
         with open(path, "rb") as f:
             b64 = base64.b64encode(f.read()).decode("ascii")
-        content = [
-            {
+        mime_type = attachment["mime_type"]
+        if mime_type.startswith("image/"):
+            attachment_part = {
                 "type": "image_url",
-                "image_url": {"url": "data:{};base64,{}".format(mime, b64)},
+                "image_url": {"url": "data:{};base64,{}".format(mime_type, b64)},
             }
+        else:
+            attachment_part = {
+                "type": "inline_data",
+                "mime_type": mime_type,
+                "data": b64,
+            }
+        return [
+            attachment_part,
+            {
+                "type": "text",
+                "text": text or "請仔細解讀附件「{}」並提供重點。".format(name),
+            },
         ]
-        content.append(
-            {"type": "text", "text": text or "請仔細解答這張圖片中的題目，並給出過程。"}
+
+    def _build_image_content(self, image, text):
+        """相容既有的圖片附件呼叫格式。"""
+        path, mime_type = image
+        return self._build_attachment_content(
+            {
+                "kind": "inline",
+                "path": path,
+                "mime_type": mime_type,
+                "name": os.path.basename(path),
+            },
+            text,
         )
-        return content
 
     def _add_message(self, role, text):
         label = QLabel(text, self._messages_host)
@@ -235,7 +402,7 @@ class AIChatWindow(QWidget):
     # [AI-NOTE][功能區塊] 訊息送出與背景回覆回呼：驗證金鑰與忙碌鎖、裁剪歷史、啟動 AIWorker 並切換桌寵思考狀態與彈出短氣泡
     def send(self):
         text = self._input.text().strip()
-        if not text and not self._pending_image:
+        if not text and not self._pending_attachment:
             return
         if self._busy:
             return
@@ -248,15 +415,24 @@ class AIChatWindow(QWidget):
             )
             return
         model = self._config.get("model", "")
-        if self._pending_image:
-            image = self._pending_image
-            self._pending_image = None
+        if self._pending_attachment:
+            attachment = self._pending_attachment
+            self._pending_attachment = None
             self._input.setPlaceholderText("輸入問題，回車傳送…")
-            self._add_message("user", ("[圖片] " + text) if text else "[圖片]")
-            self._history.append(
-                {"role": "user", "content": self._build_image_content(image, text)}
+            self._add_message(
+                "user",
+                "[附件] {}{}".format(
+                    attachment["name"], "\n" + text if text else ""
+                ),
             )
-            model = self._config.get("vision_model", "") or model
+            self._history.append(
+                {
+                    "role": "user",
+                    "content": self._build_attachment_content(attachment, text),
+                }
+            )
+            if attachment["kind"] == "inline":
+                model = self._config.get("vision_model", "") or model
         else:
             self._add_message("user", text)
             self._history.append({"role": "user", "content": text})

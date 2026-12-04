@@ -34,7 +34,7 @@
 
 建置單檔、無主控台視窗版本：
 
-    .\.venv\Scripts\pyinstaller.exe --clean --noconfirm --onefile --windowed --name "Caregiver-AI-Pet" --icon assets/favicon.ico --add-data "assets;assets" --distpath . --workpath build src/pet.py
+       .\.venv\Scripts\pyinstaller.exe --clean --noconfirm --onefile --windowed --name "Caregiver-AI-Pet" --add-data "assets;assets" --distpath . --workpath build src/pet.py
 
 exe 會輸出在專案根目錄。建立發佈資料夾時，至少放入：
 - `Caregiver-AI-Pet.exe`

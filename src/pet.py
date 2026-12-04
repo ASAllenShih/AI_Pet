@@ -47,7 +47,7 @@ import traceback
 if sys.platform.startswith("win"):
     import winreg
 from PyQt6.QtCore import QObject, QPoint, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QAction, QIcon, QMovie, QPainter, QPixmap
+from PyQt6.QtGui import QAction, QMovie, QPainter, QPixmap
 from PyQt6.QtWidgets import QApplication, QLabel, QMenu, QMessageBox, QWidget
 
 from ai import AIWorker, trim_history
@@ -197,10 +197,6 @@ class DesktopPet(QLabel):
         os.makedirs(self._config_dir, exist_ok=True)
         # [AI-NOTE][2.4 檢查] 日誌路徑分散：AI 請求錯誤寫入專案根目錄 ERROR.TXT，但程式末尾 _excepthook 寫入 src/錯誤日誌.txt，建議後續統一
         self._error_log_path = os.path.join(self._data_dir, "ERROR.TXT")
-
-        icon_path = os.path.join(self._asset_path, "favicon.ico")
-        if os.path.exists(icon_path):
-            QApplication.instance().setWindowIcon(QIcon(icon_path))
 
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -486,8 +482,8 @@ class DesktopPet(QLabel):
     def reset_position_and_size(self):
         """重置位置和大小到預設"""
         self.scale_factor = 1
-        self.move_to_corner()
         self.update_frame(self.movie.currentFrameNumber())
+        self.move_to_corner()
         self._refresh_input_illustration_popup()
         self.save_settings()
 
@@ -498,9 +494,23 @@ class DesktopPet(QLabel):
 
     def move_to_corner(self):
         """移動到螢幕右下角"""
-        screen = QApplication.primaryScreen().geometry()
-        x = screen.width() - self.width() - 100
-        y = screen.height() - self.height() - 100
+        screen_left, screen_top, screen_right, screen_bottom = (
+            self._get_current_screen_bounds()
+        )
+        x = max(screen_left, screen_right - self.width() - 99)
+        y = max(screen_top, screen_bottom - self.height() - 99)
+        self.move(x, y)
+
+    def _keep_window_on_screen(self):
+        """將縮放後的桌寵限制在目前螢幕可用範圍內。"""
+        screen_left, screen_top, screen_right, screen_bottom = (
+            self._get_current_screen_bounds()
+        )
+        current_pos = self.pos()
+        max_x = max(screen_left, screen_right - self.width() + 1)
+        max_y = max(screen_top, screen_bottom - self.height() + 1)
+        x = min(max(current_pos.x(), screen_left), max_x)
+        y = min(max(current_pos.y(), screen_top), max_y)
         self.move(x, y)
 
     # [AI-NOTE][功能區塊] GIF 幀渲染與滾輪縮放：繪製思考／驚訝同步底色徽章、套用每張 GIF 像素偏移並依 scale_factor（0.5x~2.0x）平滑縮放
@@ -509,8 +519,6 @@ class DesktopPet(QLabel):
         current_frame = self.movie.currentPixmap()
         if current_frame.isNull():
             return
-        if self.original_size is None:
-            self.original_size = (current_frame.width(), current_frame.height())
         gif_name = os.path.basename(self.gif_files[self.current_gif_index])
         offset = self.offsets.get(gif_name, {"x": 0, "y": 0})
         pad = 50
@@ -534,9 +542,8 @@ class DesktopPet(QLabel):
         painter.end()
         current_frame = canvas
         if self.scale_factor != 1.0:
-            orig_w, orig_h = self.original_size
-            new_w = int(orig_w * self.scale_factor)
-            new_h = int(orig_h * self.scale_factor)
+            new_w = int(canvas_w * self.scale_factor)
+            new_h = int(canvas_h * self.scale_factor)
             scaled_frame = current_frame.scaled(
                 new_w,
                 new_h,
@@ -560,6 +567,7 @@ class DesktopPet(QLabel):
             self.scale_factor /= 1.1
         self.scale_factor = max(0.5, min(2, self.scale_factor))
         self.update_frame(self.movie.currentFrameNumber())
+        self._keep_window_on_screen()
         self._refresh_input_illustration_popup()
         event.accept()
 

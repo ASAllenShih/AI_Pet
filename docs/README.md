@@ -53,7 +53,7 @@ py -3.13(或以上) -m venv .venv
 
 ## AI 聊天
 
-聊天視窗使用 Gemini 相容的 `generateContent` API，支援文字聊天與圖片問答，請求在背景執行。只有使用 AI 聊天時才需要網路與有效 API 金鑰；空白金鑰不會妨礙桌寵本身啟動。
+聊天視窗使用 Gemini 相容的 `generateContent` API，支援文字聊天、圖片與 PDF 問答，以及文件文字分析，請求在背景執行。可將單一檔案拖進聊天室，或按「附件」選取；支援 PNG、JPG、JPEG、BMP、GIF、PDF、DOCX、TXT、MD、CSV、JSON，單檔上限 15 MB。圖片與 PDF 傳送檔案內容，DOCX 與文字檔會抽取文字；不支援的格式不會送出。只有使用 AI 聊天時才需要網路與有效 API 金鑰；空白金鑰不會妨礙桌寵本身啟動。
 
 設定檔範本實際名稱為 `config/AI配置.json.example.txt`。第一次執行會在 `config/` 建立內建預設的 `AI配置.json`；要啟用 AI，先複製範本並編輯金鑰：
 
@@ -82,7 +82,7 @@ docs/               使用、功能與打包說明
 
 ```powershell
 py -3.13 -m pip install pyinstaller
-pyinstaller --clean --noconfirm --onefile --windowed --name "Caregiver-AI-Pet" --icon assets/favicon.ico --add-data "assets;assets" --distpath . --workpath build src/pet.py
+pyinstaller --clean --noconfirm --onefile --windowed --name "Caregiver-AI-Pet" --add-data "assets;assets" --distpath . --workpath build src/pet.py
 ```
 
 執行檔會輸出至專案根目錄。發佈時，將 `config/座標配置.json` 與 `config/AI配置.json.example.txt` 放在 exe 旁的 `config/` 子目錄；不要附上自己的 `AI配置.json`。更多安全檢查及收件者操作步驟見 [打包說明](打包.txt)。

@@ -110,6 +110,15 @@ class AIWorker(QThread):
                                 }
                             }
                         )
+                    elif item.get("type") == "inline_data":
+                        parts.append(
+                            {
+                                "inlineData": {
+                                    "mimeType": item.get("mime_type", ""),
+                                    "data": item.get("data", ""),
+                                }
+                            }
+                        )
 
             if parts:
                 contents.append(

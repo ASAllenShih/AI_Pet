@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import types
+import zipfile
 
 # [AI-NOTE][功能區塊] 測試環境路徑設定：將專案 src/ 加入 sys.path 以便匯入主程式模組
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -37,6 +38,9 @@ class _QObject:
         pass
 
     def setFocus(self):
+        pass
+
+    def setAcceptDrops(self, enabled):
         pass
 
 
@@ -93,7 +97,8 @@ class QLabel(_QObject):
         self._pixmap = p
 
     def adjustSize(self):
-        pass
+        if self._pixmap is not None:
+            self._size = (self._pixmap.width(), self._pixmap.height())
 
     def setFixedSize(self, w, h):
         self._size = (w, h)
@@ -380,9 +385,6 @@ class QApplication:
     def instance():
         return QApplication.instance_obj
 
-    def setWindowIcon(self, i):
-        pass
-
     @staticmethod
     def quit():
         pass
@@ -646,11 +648,6 @@ class QMessageBox:
         pass
 
 
-class QIcon:
-    def __init__(self, *a):
-        pass
-
-
 class QFileDialog(_QObject):
     @staticmethod
     def getOpenFileName(*a, **k):
@@ -759,7 +756,6 @@ qg = _build_pkg("PyQt6.QtGui")
 setattr(qg, "QPixmap", QPixmap)
 setattr(qg, "QMovie", QMovie)
 setattr(qg, "QPainter", QPainter)
-setattr(qg, "QIcon", QIcon)
 setattr(qg, "QAction", QAction)
 setattr(qg, "QActionGroup", QActionGroup)
 
@@ -796,6 +792,10 @@ check("gif_files 數量 = 5", len(p.gif_files) == 5)
 check("預設待機 gif 是 待機.gif", p.gif_files[p.current_gif_index].endswith("待機.gif"))
 check("預設縮放 = 1.0", p.scale_factor == 1.0)
 check(
+    "GIF 放大尺寸包含完整透明留白",
+    p._pixmap.width() == 220 and p._pixmap.height() == 260,
+)
+check(
     "啟動時忽略舊座標並回到右下角",
     p.pos().x() == 1920 - p.width() - 100
     and p.pos().y() == 1080 - p.height() - 100,
@@ -824,6 +824,26 @@ data = json.load(open(p.settings_file, encoding="utf-8"))
 check("儲存位置 x=555", data["x"] == 555)
 check("儲存位置 y=666", data["y"] == 666)
 check("儲存縮放 1.5", data["scale"] == 1.5)
+
+p.scale_factor = 2
+p.update_frame(p.movie.currentFrameNumber())
+check("GIF 放大不裁切透明畫布", p._size == (440, 520))
+p._pos = (1800, 1000)
+p._keep_window_on_screen()
+check(
+    "縮放後桌寵仍位於螢幕可用範圍",
+    p.pos().x() >= 0
+    and p.pos().y() >= 0
+    and p.pos().x() + p.width() <= 1920
+    and p.pos().y() + p.height() <= 1080,
+)
+p.reset_position_and_size()
+check(
+    "重置大小後桌寵回到螢幕內右下角",
+    p.pos().x() == 1920 - p.width() - 100
+    and p.pos().y() == 1080 - p.height() - 100,
+)
+p.move(555, 666)
 
 # AI 聊天
 check(
@@ -885,7 +905,11 @@ with tempfile.TemporaryDirectory() as temp_dir:
         check(
             "輸入計數插圖顯示在桌寵頭頂",
             p._input_reward_popup._pos
-            == (555, p.pos().y() - p._input_reward_popup.height() - 8),
+            == (
+                p.pos().x()
+                + (p.width() - p._input_reward_popup.width()) // 2,
+                p.pos().y() - p._input_reward_popup.height() - 8,
+            ),
         )
         check(
             "插圖初始大小隨桌寵縮放",
@@ -901,7 +925,11 @@ with tempfile.TemporaryDirectory() as temp_dir:
         check(
             "桌寵移動時插圖跟隨頭頂位置",
             p._input_reward_popup._pos
-            == (600, p.pos().y() - p._input_reward_popup.height() - 8),
+            == (
+                p.pos().x()
+                + (p.width() - p._input_reward_popup.width()) // 2,
+                p.pos().y() - p._input_reward_popup.height() - 8,
+            ),
         )
         p._finish_input_illustration()
         check("繪圖 GIF 播放後恢復原本動作", p.current_gif_index == 0)
@@ -1016,6 +1044,11 @@ try:
                         "type": "image_url",
                         "image_url": {"url": "data:image/png;base64,aW1hZ2U="},
                     },
+                    {
+                        "type": "inline_data",
+                        "mime_type": "application/pdf",
+                        "data": "cGRm",
+                    },
                     {"type": "text", "text": "圖片裡有什麼？"},
                 ],
             },
@@ -1043,6 +1076,12 @@ check(
     "Gemini 請求轉換 base64 圖片格式",
     _payload["contents"][2]["parts"][0]["inlineData"]["mimeType"] == "image/png"
     and _payload["contents"][2]["parts"][0]["inlineData"]["data"] == "aW1hZ2U=",
+)
+check(
+    "Gemini 請求轉換 PDF inlineData",
+    _payload["contents"][2]["parts"][1]["inlineData"]["mimeType"]
+    == "application/pdf"
+    and _payload["contents"][2]["parts"][1]["inlineData"]["data"] == "cGRm",
 )
 check("Gemini 請求逾時採用正常專案設定", _timeout == 60)
 check("Gemini 回覆解析成功", _reply == [("Gemini 回覆", "")])
@@ -1166,6 +1205,90 @@ check(
     _img_content[0]["image_url"]["url"].startswith("data:image/jpeg;base64,"),
 )
 check("圖片訊息附帶題目文字", _img_content[-1]["text"] == "解這道題")
+with tempfile.TemporaryDirectory() as _attachment_dir:
+    _text_path = os.path.join(_attachment_dir, "notes.txt")
+    with open(_text_path, "w", encoding="utf-8") as _text_file:
+        _text_file.write("第一段內容")
+    check("聊天室接受 TXT 文件附件", _win.attach_file(_text_path))
+    _text_content = _win._build_attachment_content(
+        _win._pending_attachment, "請摘要"
+    )
+    check(
+        "TXT 附件文字及檔名加入訊息",
+        "notes.txt" in _text_content[0]["text"]
+        and "第一段內容" in _text_content[0]["text"]
+        and _text_content[1]["text"] == "請摘要",
+    )
+
+    _docx_path = os.path.join(_attachment_dir, "notes.docx")
+    _docx_xml = (
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        "<w:body><w:p><w:r><w:t>段落一</w:t></w:r></w:p>"
+        "<w:p><w:r><w:t>段落二</w:t></w:r></w:p></w:body></w:document>"
+    )
+    with zipfile.ZipFile(_docx_path, "w") as _docx_file:
+        _docx_file.writestr("word/document.xml", _docx_xml)
+    check("聊天室接受 DOCX 文件附件", _win.attach_file(_docx_path))
+    check(
+        "DOCX 段落按順序抽取",
+        _win._pending_attachment["content"] == "段落一\n段落二",
+    )
+
+    _pdf_path = os.path.join(_attachment_dir, "notes.pdf")
+    with open(_pdf_path, "wb") as _pdf_file:
+        _pdf_file.write(b"%PDF-1.4 test")
+    check("聊天室接受 PDF 附件", _win.attach_file(_pdf_path))
+    _pdf_content = _win._build_attachment_content(_win._pending_attachment, "請摘要")
+    check(
+        "PDF 附件轉為 Gemini inline_data",
+        _pdf_content[0]["type"] == "inline_data"
+        and _pdf_content[0]["mime_type"] == "application/pdf"
+        and _pdf_content[1]["text"] == "請摘要",
+    )
+
+    class _DropUrl:
+        def __init__(self, path):
+            self.path = path
+
+        def isLocalFile(self):
+            return True
+
+        def toLocalFile(self):
+            return self.path
+
+    class _DropMime:
+        def __init__(self, path):
+            self._urls = [_DropUrl(path)]
+
+        def hasUrls(self):
+            return True
+
+        def urls(self):
+            return self._urls
+
+    class _DropEvent:
+        def __init__(self, path):
+            self._mime = _DropMime(path)
+            self.accepted = False
+            self.ignored = False
+
+        def mimeData(self):
+            return self._mime
+
+        def acceptProposedAction(self):
+            self.accepted = True
+
+        def ignore(self):
+            self.ignored = True
+
+    _drop_event = _DropEvent(_text_path)
+    _win.dragEnterEvent(_drop_event)
+    _win.dropEvent(_drop_event)
+    check(
+        "聊天室接受文件拖放並附加",
+        _drop_event.accepted
+        and _win._pending_attachment["name"] == "notes.txt",
+    )
 _win.close()
 os.remove(_tmp_img)
 
