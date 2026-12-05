@@ -190,6 +190,15 @@ class QScrollArea(QLabel):
     def ensureWidgetVisible(self, w):
         pass
 
+    def verticalScrollBar(self):
+        if not hasattr(self, "_vbar"):
+            self._vbar = type(
+                "_ScrollBar",
+                (),
+                {"value": 0, "maximum": lambda self: 100, "setValue": lambda self, v: setattr(self, "value", v)},
+            )()
+        return self._vbar
+
 
 class QLineEdit(_QObject):
     def __init__(self, *a, **k):
@@ -1052,6 +1061,7 @@ try:
         "gemini-3.5-flash",
         _test_messages,
         log_path=_unused_log,
+        stream=False,
     )
     _created_clients = []
     _original_create_client = _worker._create_client
@@ -1073,6 +1083,7 @@ try:
         [{"role": "user", "content": "hi"}],
         log_path=_unused_log,
         tools=[ai_module.Agent(name="fake-tool-holder").as_tool("fake_tool", "fake")],
+        stream=False,
     )
     _tool_worker.run()
 finally:
@@ -1131,7 +1142,7 @@ with tempfile.TemporaryDirectory() as temp_dir:
     try:
         _err_worker = pet.AIWorker(
             "https://api.example.test/v1", "dummy-key", "test-model",
-            [{"role": "user", "content": "hi"}], log_path=_err_log,
+            [{"role": "user", "content": "hi"}], log_path=_err_log, stream=False,
         )
         _err_reply = []
         _err_worker.finished.connect(lambda text, error: _err_reply.append((text, error)))
@@ -1151,6 +1162,59 @@ with tempfile.TemporaryDirectory() as temp_dir:
     _native_worker.finished.connect(lambda text, error: _native_reply.append((text, error)))
     _native_worker.run()
     check("原生端點不送出請求並提示修改", _native_reply and "base_url" in _native_reply[0][1])
+
+# [AI-NOTE][功能區塊] 串流回應測試：替換 Runner.run_streamed，驗證 delta 逐段發送、非文字事件略過與最終回覆
+from openai.types.responses import ResponseTextDeltaEvent as _DeltaEvent
+
+
+class _FakeStreamEvent:
+    def __init__(self, event_type, data):
+        self.type = event_type
+        self.data = data
+
+
+class _FakeStreamResult:
+    def __init__(self, chunks):
+        self._chunks = chunks
+        self.final_output = None
+
+    async def stream_events(self):
+        yield _FakeStreamEvent("agent_updated_stream_event", None)
+        for chunk in self._chunks:
+            yield _FakeStreamEvent(
+                "raw_response_event",
+                _DeltaEvent.model_construct(type="response.output_text.delta", delta=chunk),
+            )
+        yield _FakeStreamEvent("raw_response_event", object())
+        self.final_output = "".join(self._chunks)
+
+
+_streamed_calls = []
+
+
+def _fake_run_streamed(agent, items, max_turns=10, **kwargs):
+    _streamed_calls.append((agent, items, max_turns))
+    return _FakeStreamResult(["慢慢", "來", "喔"])
+
+
+_original_run_streamed = ai_module.Runner.run_streamed
+ai_module.Runner.run_streamed = _fake_run_streamed
+try:
+    _stream_worker = pet.AIWorker(
+        "https://api.example.test/v1", "dummy-key", "test-model",
+        [{"role": "system", "content": "S"}, {"role": "user", "content": "hi"}],
+        log_path=_unused_log,
+    )
+    _deltas = []
+    _stream_done = []
+    _stream_worker.delta.connect(lambda chunk: _deltas.append(chunk))
+    _stream_worker.finished.connect(lambda text, error: _stream_done.append((text, error)))
+    _stream_worker.run()
+finally:
+    ai_module.Runner.run_streamed = _original_run_streamed
+check("預設使用串流請求", len(_streamed_calls) == 1 and _streamed_calls[0][2] == 1)
+check("串流逐段發送文字 delta", _deltas[-3:] == ["慢慢", "來", "喔"])
+check("串流完成後回傳完整回覆", ("慢慢來喔", "") in _stream_done)
 
 # [AI-NOTE][功能區塊] 稱謂提示詞、歷史裁剪、短氣泡、圖片題與思考表情測試
 # ============ 使用者性別與稱謂 ============
@@ -1355,6 +1419,20 @@ with tempfile.TemporaryDirectory() as _attachment_dir:
         _drop_event.accepted
         and _win._pending_attachment["name"] == "notes.txt",
     )
+# 聊天室串流顯示：delta 累加到同一則訊息，完成後以完整回覆校正並寫入歷史
+_win._stream_label = None
+_win._stream_text = ""
+_win._on_delta("你")
+_stream_bubble = _win._stream_label
+_win._on_delta("好")
+check("串流片段累加到同一則訊息", _stream_bubble is _win._stream_label and _stream_bubble.text() == "你好")
+_win._on_reply("你好！", "")
+check(
+    "串流完成後以完整回覆校正並寫入歷史",
+    _stream_bubble.text() == "你好！"
+    and _win._stream_label is None
+    and _win._history[-1] == {"role": "assistant", "content": "你好！"},
+)
 _win.close()
 os.remove(_tmp_img)
 

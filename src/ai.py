@@ -11,6 +11,7 @@ import urllib.parse
 
 from agents import Agent, OpenAIChatCompletionsModel, Runner, set_tracing_disabled
 from openai import APIStatusError, AsyncOpenAI
+from openai.types.responses import ResponseTextDeltaEvent
 from PyQt6.QtCore import QThread, pyqtSignal
 
 import ai_tools
@@ -47,14 +48,24 @@ def validate_base_url(base_url):
     return base_url.rstrip("/")
 
 
-# [AI-NOTE][功能區塊] 背景請求執行緒（AIWorker）：在 QThread 中以 openai-agents Runner 呼叫 OpenAI 相容 Chat Completions 並透過 finished 訊號回傳結果
+# [AI-NOTE][功能區塊] 背景請求執行緒（AIWorker）：在 QThread 中以 openai-agents Runner 呼叫 OpenAI 相容 Chat Completions；串流模式以 delta 訊號逐段回傳文字，完成後以 finished 訊號回傳完整結果
 class AIWorker(QThread):
     """後臺執行緒透過 openai-agents 呼叫 OpenAI 相容 API，避免阻塞介面"""
 
+    # delta：串流文字片段；finished：(完整回覆, 錯誤訊息)
+    delta = pyqtSignal(str)
     finished = pyqtSignal(str, str)
 
     def __init__(
-        self, base_url, api_key, model, messages, parent=None, log_path=None, tools=None
+        self,
+        base_url,
+        api_key,
+        model,
+        messages,
+        parent=None,
+        log_path=None,
+        tools=None,
+        stream=True,
     ):
         super().__init__(parent)
         self._base_url = (base_url or "").strip().rstrip("/")
@@ -63,6 +74,7 @@ class AIWorker(QThread):
         self._messages = messages
         # [AI-NOTE][功能區塊] 工具擴充點：未指定時由 ai_tools.get_tools() 提供（目前為空列表）
         self._tools = list(ai_tools.get_tools() if tools is None else tools)
+        self._stream = bool(stream)
         # [AI-NOTE][2.4 檢查] 日誌路徑備援：未傳入 log_path 時預設寫入 src/ERROR.TXT；由 DesktopPet 建立時會覆寫為專案根目錄 ERROR.TXT
         self._log_path = log_path or os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "ERROR.TXT"
@@ -100,7 +112,19 @@ class AIWorker(QThread):
                 tools=self._tools,
             )
             max_turns = MAX_TOOL_TURNS if self._tools else 1
-            result = await Runner.run(agent, items, max_turns=max_turns)
+            if not self._stream:
+                result = await Runner.run(agent, items, max_turns=max_turns)
+                return str(result.final_output or "").strip()
+
+            # [AI-NOTE][功能區塊] 串流回應：逐一轉發模型文字 delta；final_output 為最終完整回覆（有工具時只取最後一輪）
+            result = Runner.run_streamed(agent, items, max_turns=max_turns)
+            async for event in result.stream_events():
+                if (
+                    event.type == "raw_response_event"
+                    and isinstance(event.data, ResponseTextDeltaEvent)
+                    and event.data.delta
+                ):
+                    self.delta.emit(event.data.delta)
             return str(result.final_output or "").strip()
         finally:
             await client.close()

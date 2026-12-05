@@ -38,4 +38,6 @@ AI_CONFIG_TEMPLATE = {
         "使用者以繁體中文提問時，以繁體中文回答；使用者以英文提問時，以英文回答。"
     ),
     "max_history": 10,
+    # 串流回應：True 時逐字顯示；若相容端點不支援串流可改為 False
+    "stream": True,
 }

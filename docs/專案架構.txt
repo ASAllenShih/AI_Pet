@@ -35,7 +35,7 @@
 - `src/constants.py`：定義五種 GIF 名稱、互動表情、性別稱謂與 AI 預設設定。
 - `src/settings_window.py`：調整對話氣泡／計數器／動畫符號底色、雙擊動作、稱呼、Windows 開機自啟、輸入計數及剪貼簿轉譯。
 - `src/chat.py`：聊天視窗、訊息呈現、圖片／文件附件選取與拖放、DOCX／文字抽取，以及桌寵短對話氣泡。
-- `src/ai.py`：以 openai-agents（Agent + Runner + OpenAIChatCompletionsModel）在背景呼叫 OpenAI 相容 API、轉換文字／圖片／PDF 訊息格式、檢查 base_url、裁剪歷史；tracing 預設停用；錯誤紀錄會遮蔽 API 金鑰與 URL 查詢字串。
+- `src/ai.py`：以 openai-agents（Agent + Runner + OpenAIChatCompletionsModel）在背景呼叫 OpenAI 相容 API、轉換文字／圖片／PDF 訊息格式、檢查 base_url、裁剪歷史；預設以 Runner.run_streamed 串流，透過 delta 訊號逐段把文字交給 chat.py 顯示；tracing 預設停用；錯誤紀錄會遮蔽 API 金鑰與 URL 查詢字串。
 - `src/ai_tools.py`：`get_tools()` 回傳要掛到 Agent 的 function tools；目前為空（單輪對話），日後可加入例如「分析 Python 程式碼錯誤原因」的工具，掛上後會自動允許多輪工具呼叫。
 - `src/alarm.py`：新增、保存、刪除及排程鬧鐘／倒計時，並顯示到期提醒。提示音目前使用 Windows `winsound`；非 Windows 系統會靜音。
 - `src/clipboard_hex.py`：監聽剪貼簿，嘗試解碼網址 `%XX` 與純十六進制、`0x`、`\\x` 格式；解碼結果由主視窗顯示並可點擊複製。
