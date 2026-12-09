@@ -33,10 +33,14 @@ IMAGE_MIME_TYPES = {
     ".gif": "image/gif",
 }
 TEXT_ATTACHMENT_EXTENSIONS = {".txt", ".md", ".csv", ".json"}
-SUPPORTED_ATTACHMENT_EXTENSIONS = set(IMAGE_MIME_TYPES) | {
-    ".pdf",
-    ".docx",
-} | TEXT_ATTACHMENT_EXTENSIONS
+SUPPORTED_ATTACHMENT_EXTENSIONS = (
+    set(IMAGE_MIME_TYPES)
+    | {
+        ".pdf",
+        ".docx",
+    }
+    | TEXT_ATTACHMENT_EXTENSIONS
+)
 
 
 # [AI-NOTE][功能區塊] 桌寵回覆短氣泡（SpeechBubble）：於桌寵右上方顯示可自訂配色的短訊（預設白底），支援自訂停留時間、即時換色、淡入淡出與點擊回呼
@@ -322,9 +326,7 @@ class AIChatWindow(QWidget):
 
     def dropEvent(self, event):
         paths = [
-            url.toLocalFile()
-            for url in event.mimeData().urls()
-            if url.isLocalFile()
+            url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()
         ]
         if len(paths) == 1 and self.attach_file(paths[0]):
             event.acceptProposedAction()
@@ -419,7 +421,7 @@ class AIChatWindow(QWidget):
             show_topmost_message(
                 self,
                 "未配置 API",
-                "請先在程式目錄的 config/AI配置.json 中填寫 api_key 後重試。",
+                "請先在程式目錄的 config/ai_config.json 中填寫 api_key 後重試。",
                 QMessageBox.Icon.Warning,
             )
             return
@@ -430,9 +432,7 @@ class AIChatWindow(QWidget):
             self._input.setPlaceholderText("輸入問題，回車傳送…")
             self._add_message(
                 "user",
-                "[附件] {}{}".format(
-                    attachment["name"], "\n" + text if text else ""
-                ),
+                "[附件] {}{}".format(attachment["name"], "\n" + text if text else ""),
             )
             self._history.append(
                 {

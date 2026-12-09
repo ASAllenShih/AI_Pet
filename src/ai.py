@@ -38,11 +38,11 @@ def validate_base_url(base_url):
     """檢查 base_url 是否為 OpenAI 相容端點，回傳去除結尾斜線的網址"""
     base_url = (base_url or "").strip()
     if not base_url:
-        raise ValueError("config/AI配置.json 的 base_url 未填寫")
+        raise ValueError("config/ai_config.json 的 base_url 未填寫")
     parsed = urllib.parse.urlsplit(base_url)
     if parsed.netloc.lower() == GEMINI_NATIVE_HOST and "/openai" not in parsed.path:
         raise ValueError(
-            "base_url 目前是 Gemini 原生端點，已不再支援；請將 config/AI配置.json 的 "
+            "base_url 目前是 Gemini 原生端點，已不再支援；請將 config/ai_config.json 的 "
             "base_url 改為 {}".format(GEMINI_OPENAI_BASE_URL)
         )
     return base_url.rstrip("/")
@@ -77,7 +77,7 @@ class AIWorker(QThread):
         self._stream = bool(stream)
         # [AI-NOTE][2.4 檢查] 日誌路徑備援：未傳入 log_path 時預設寫入 src/ERROR.TXT；由 DesktopPet 建立時會覆寫為專案根目錄 ERROR.TXT
         self._log_path = log_path or os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "ERROR.TXT"
+            os.path.dirname(os.path.abspath(__file__)), "error.txt"
         )
 
     def run(self):

@@ -9,12 +9,12 @@ dist/
 Xiaoleimi-AI-Assistant2.exe
 
 # 個人數據 / 配置（含 API key，勿提交）
-AI配置.json
-使用者.json
-設定.json
-鬧鐘配置.json
-錯誤日誌.txt
-ERROR.TXT
+ai_config.json
+user.json
+settings.json
+alarms.json
+error_log.txt
+error.txt
 
 # 臨時文件
 _tmp_test.jpg

@@ -15,7 +15,7 @@ py -3.13(或以上) -m venv .venv
 .\.venv\Scripts\python.exe src\pet.py
 ```
 
-使用 `啟動桌寵.bat`。它會依序使用專案內 `.venv`、專案上一層的舊版 `.venv`，最後才嘗試系統 `PATH` 中的 Python，並在背景啟動前檢查 PyQt6。若檢查失敗，視窗會顯示錯誤及安裝指令。若使用系統 Python，請先確認它已安裝 `requirements.txt` 中的依賴。
+使用 `start_pet.bat`。它會依序使用專案內 `.venv`、專案上一層的舊版 `.venv`，最後才嘗試系統 `PATH` 中的 Python，並在背景啟動前檢查 PyQt6。若檢查失敗，視窗會顯示錯誤及安裝指令。若使用系統 Python，請先確認它已安裝 `requirements.txt` 中的依賴。
 
 ## 基本操作
 
@@ -39,7 +39,7 @@ py -3.13(或以上) -m venv .venv
 - Windows 開機自啟、輸入計數與插圖、剪貼簿網址／十六進制轉譯。
 - 重置桌寵位置與大小。
 
-設定會寫入程式旁的 `config/設定.json`；座標偏移使用 `config/座標配置.json`。右鍵選單只保留常用入口。
+設定會寫入程式旁的 `config/settings.json`；座標偏移使用 `config/offsets.json`。右鍵選單只保留常用入口。
 
 ## 輸入計數與剪貼簿
 
@@ -49,19 +49,19 @@ py -3.13(或以上) -m venv .venv
 
 ## 定時提醒
 
-右鍵選擇「定時提醒」，可建立指定時間的一次性／每日鬧鐘，或 1 至 999 分鐘的倒計時；提醒可填寫內容、查看及刪除。尚未完成的提醒會保存於 `config/鬧鐘配置.json`。
+右鍵選擇「定時提醒」，可建立指定時間的一次性／每日鬧鐘，或 1 至 999 分鐘的倒計時；提醒可填寫內容、查看及刪除。尚未完成的提醒會保存於 `config/alarms.json`。
 
 ## AI 聊天
 
 聊天視窗透過 `openai-agents` 呼叫任意 OpenAI 相容的 Chat Completions API（預設 Gemini），支援文字聊天、圖片與 PDF 問答，以及文件文字分析，請求在背景執行，回覆預設以串流方式逐字顯示。可將單一檔案拖進聊天室，或按「附件」選取；支援 PNG、JPG、JPEG、BMP、GIF、PDF、DOCX、TXT、MD、CSV、JSON，單檔上限 15 MB。圖片與 PDF 傳送檔案內容，DOCX 與文字檔會抽取文字；不支援的格式不會送出。只有使用 AI 聊天時才需要網路與有效 API 金鑰；空白金鑰不會妨礙桌寵本身啟動。
 
-設定檔範本實際名稱為 `config/AI配置.json.example.txt`。第一次執行會在 `config/` 建立內建預設的 `AI配置.json`；要啟用 AI，先複製範本並編輯金鑰：
+設定檔範本實際名稱為 `config/ai_config.example.json`。第一次執行會在 `config/` 建立內建預設的 `ai_config.json`；要啟用 AI，先複製範本並編輯金鑰：
 
 ```powershell
-Copy-Item 'config\AI配置.json.example.txt' 'config\AI配置.json'
+Copy-Item 'config\ai_config.example.json' 'config\ai_config.json'
 ```
 
-在新檔填入 `api_key`。`base_url`、文字模型、視覺模型、角色提示詞、對話歷史上限與 `stream`（串流回應，預設 `true`；若相容端點不支援串流可改為 `false`）也可在 JSON 中調整。角色預設為語氣溫柔、簡短回應的「照顧員」。請勿分享含真實金鑰的 `AI配置.json`；AI 錯誤紀錄會遮蔽金鑰與 URL 查詢字串。
+在新檔填入 `api_key`。`base_url`、文字模型、視覺模型、角色提示詞、對話歷史上限與 `stream`（串流回應，預設 `true`；若相容端點不支援串流可改為 `false`）也可在 JSON 中調整。角色預設為語氣溫柔、簡短回應的「照顧員」。請勿分享含真實金鑰的 `ai_config.json`；AI 錯誤紀錄會遮蔽金鑰與 URL 查詢字串。
 
 > **重要：`base_url` 必須是 OpenAI 相容端點。** 舊版使用的 Gemini 原生端點 `https://generativelanguage.googleapis.com/v1beta` 已不再支援，請改為 `https://generativelanguage.googleapis.com/v1beta/openai`，否則聊天時會直接提示修改。
 
@@ -86,7 +86,7 @@ config/             AI 範本、座標資料與執行時設定
 docs/               使用、功能與打包說明
 ```
 
-詳見 [功能清單](功能清單.md)、[專案架構](專案架構.txt) 與 [分享及打包指南](打包.txt)。分享前請閱讀打包指南並排除個人設定與金鑰。
+詳見 [功能清單](features.md)、[專案架構](architecture.md) 與 [分享及打包指南](packaging.md)。分享前請閱讀打包指南並排除個人設定與金鑰。
 
 ## 建置 exe
 
@@ -97,7 +97,7 @@ py -3.13 -m pip install pyinstaller
 pyinstaller --clean --noconfirm --onefile --windowed --name "Caregiver-AI-Pet" --add-data "assets;assets" --distpath . --workpath build src/pet.py
 ```
 
-執行檔會輸出至專案根目錄。發佈時，將 `config/座標配置.json` 與 `config/AI配置.json.example.txt` 放在 exe 旁的 `config/` 子目錄；不要附上自己的 `AI配置.json`。更多安全檢查及收件者操作步驟見 [打包說明](打包.txt)。
+執行檔會輸出至專案根目錄。發佈時，將 `config/offsets.json` 與 `config/ai_config.example.json` 放在 exe 旁的 `config/` 子目錄；不要附上自己的 `ai_config.json`。更多安全檢查及收件者操作步驟見 [打包說明](packaging.md)。
 
 
 ## 版權與聲明 (Copyright & Disclaimer)

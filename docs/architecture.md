@@ -4,7 +4,7 @@
 一、目錄配置
 
 專案根目錄/
-├─ 啟動桌寵.bat              Windows 啟動捷徑
+├─ start_pet.bat              Windows 啟動捷徑
 ├─ requirements.txt          Python 套件需求
 ├─ src/                      應用程式原始碼
 │  ├─ pet.py                 桌寵主程式與功能整合
@@ -24,7 +24,7 @@
 
 二、啟動與執行流程
 
-1. Windows 使用者可雙擊根目錄的「啟動桌寵.bat」。批次檔依序尋找專案內 `.venv`、專案上一層的舊版 `.venv`，最後才使用系統 PATH 中的 Python。
+1. Windows 使用者可雙擊根目錄的「start_pet.bat」。批次檔依序尋找專案內 `.venv`、專案上一層的舊版 `.venv`，最後才使用系統 PATH 中的 Python。
 2. 批次檔使用選定的 Python 檢查 PyQt6 是否可匯入。若檢查失敗，會顯示詳細錯誤與依賴安裝指令；成功後優先使用同一環境的 `pythonw.exe` 啟動，否則以 `python.exe` 啟動。
 3. 主要入口為 `src/pet.py`。程式建立 QApplication 與 DesktopPet，載入 GIF、個人設定、AI 預設、提醒管理器及剪貼簿監聽器，最後進入 Qt 事件迴圈。
 4. DesktopPet 負責桌寵互動與視窗生命週期，並開啟設定、聊天、提醒等子視窗。各功能模組透過一般 Python 呼叫及 Qt signal 連接。
@@ -58,15 +58,15 @@
 PyInstaller 凍結模式：
 - 只讀資源由 PyInstaller 解壓至 `sys._MEIPASS`，需在建置時將 `assets/` 一併打包。
 - 可寫入設定放在 exe 同一層的 `config/`，不要將個人設定放進暫存解壓目錄。
-- 發佈資料夾至少需附 `config/座標配置.json`；AI 範本可一併附上，供使用者自行建立 AI 設定。
+- 發佈資料夾至少需附 `config/offsets.json`；AI 範本可一併附上，供使用者自行建立 AI 設定。
 
 執行時設定檔：
-- `config/座標配置.json`：各動畫繪製偏移。
-- `config/設定.json`：桌寵位置、大小、雙擊動作、主題顏色與剪貼簿開關。
-- `config/使用者.json`：稱謂性別設定。
-- `config/鬧鐘配置.json`：尚未完成的提醒。
-- `config/AI配置.json`：使用者自己的 AI API 設定，可能含秘密金鑰，不可分享或提交。
-- `config/AI配置.json.example.txt`：隨專案提供的範本，`api_key` 預設空白。要用 AI 時，使用者需手動複製成 `config/AI配置.json` 並填入自己的金鑰；不需要 AI 時不用建立或填寫金鑰。範本中的 `.txt` 是目前實際副檔名。
+- `config/offsets.json`：各動畫繪製偏移。
+- `config/settings.json`：桌寵位置、大小、雙擊動作、主題顏色與剪貼簿開關。
+- `config/user.json`：稱謂性別設定。
+- `config/alarms.json`：尚未完成的提醒。
+- `config/ai_config.json`：使用者自己的 AI API 設定，可能含秘密金鑰，不可分享或提交。
+- `config/ai_config.json.example.txt`：隨專案提供的範本，`api_key` 預設空白。要用 AI 時，使用者需手動複製成 `config/ai_config.json` 並填入自己的金鑰；不需要 AI 時不用建立或填寫金鑰。範本中的 `.txt` 是目前實際副檔名。
 
 六、啟動故障排除
 
@@ -80,4 +80,4 @@ PyInstaller 凍結模式：
     py -3.13 -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-若第一行匯入失敗，請確認依賴已安裝到該虛擬環境。若程式開始執行但仍退出，檢查控制台錯誤與 `src/錯誤日誌.txt`；AI 請求相關錯誤另可能記錄在根目錄的 `ERROR.TXT`。分享日誌前先檢查本機路徑及其他個人資訊。
+若第一行匯入失敗，請確認依賴已安裝到該虛擬環境。若程式開始執行但仍退出，檢查控制台錯誤與 `src/error_log.txt`；AI 請求相關錯誤另可能記錄在根目錄的 `error.txt`。分享日誌前先檢查本機路徑及其他個人資訊。

@@ -8,17 +8,17 @@
 建議只提供下列程式與必要資源：
 - src/、tests/、assets/、docs/
 - requirements.txt
-- config/座標配置.json
-- config/AI配置.json.example.txt（AI 設定範本，不含金鑰）
-- 啟動桌寵.bat（可選；這是本機啟動捷徑，收件者仍應依本文件建立自己的虛擬環境）
+- config/offsets.json
+- config/ai_config.example.json（AI 設定範本，不含金鑰）
+- start_pet.bat（可選；這是本機啟動捷徑，收件者仍應依本文件建立自己的虛擬環境）
 
 分享前確認 `assets/gif/` 含待機、害羞、思考、端茶、驚訝五個 GIF，`assets/pics/` 含計數獎勵插圖。散布素材前，請先確認有權利分享。
 
 二、不可分享的資料
 
-- `config/AI配置.json`：含個人 API 金鑰。範本檔是 `config/AI配置.json.example.txt`，兩者不可混淆。
-- `config/使用者.json`、`config/設定.json`、`config/鬧鐘配置.json`：個人稱呼、位置、偏好和提醒資料。
-- `ERROR.TXT`、`錯誤日誌.txt`：可能包含本機路徑、端點、模型或回應錯誤資訊；分享前應檢查並遮蔽個資。AI 日誌會遮蔽 API 金鑰與 URL 查詢字串，但仍應人工檢查。
+- `config/ai_config.json`：含個人 API 金鑰。範本檔是 `config/ai_config.example.json`，兩者不可混淆。
+- `config/user.json`、`config/settings.json`、`config/alarms.json`：個人稱呼、位置、偏好和提醒資料。
+- `error.txt`、`error_log.txt`：可能包含本機路徑、端點、模型或回應錯誤資訊；分享前應檢查並遮蔽個資。AI 日誌會遮蔽 API 金鑰與 URL 查詢字串，但仍應人工檢查。
 - `.venv/`、`__pycache__/`、`*.pyc`、`build/`、`dist/`：本機環境、快取或建置產物；除 exe 發佈目錄外不應放入原始碼包。
 - `.git/`：只有在確認提交歷史未曾包含金鑰或個資後才分享。
 
@@ -38,10 +38,10 @@
 
 exe 會輸出在專案根目錄。建立發佈資料夾時，至少放入：
 - `Caregiver-AI-Pet.exe`
-- `config/座標配置.json`
-- `config/AI配置.json.example.txt`
+- `config/offsets.json`
+- `config/ai_config.example.json`
 
-`config/` 必須位於 exe 旁邊。程式第一次執行會在此目錄建立個人設定；若收件者要使用 AI，請由範本複製出自己的 `AI配置.json` 並填入金鑰。不要把自己的 `AI配置.json` 放進發佈資料夾。發佈前先在乾淨資料夾測試完整內容，確認 GIF、插圖與設定檔都可載入。
+`config/` 必須位於 exe 旁邊。程式第一次執行會在此目錄建立個人設定；若收件者要使用 AI，請由範本複製出自己的 `ai_config.json` 並填入金鑰。不要把自己的 `ai_config.json` 放進發佈資料夾。發佈前先在乾淨資料夾測試完整內容，確認 GIF、插圖與設定檔都可載入。
 
 四、收件者操作
 
@@ -61,16 +61,16 @@ A. 原始碼版本
 5. 初次使用可設定稱呼；不使用 AI 聊天時不需要 API 金鑰。
 6. 要使用 AI 時，執行以下命令建立個人設定，再自行編輯 JSON 的 `api_key`：
 
-       Copy-Item 'config\AI配置.json.example.txt' 'config\AI配置.json'
+       Copy-Item 'config\ai_config.example.json' 'config\ai_config.json'
 
 B. exe 版本
 
 1. 解壓縮完整發佈資料夾至有寫入權限的位置，不要只抽出 exe。
-2. 確認 exe 旁有 `config/座標配置.json` 與 `config/AI配置.json.example.txt`。
+2. 確認 exe 旁有 `config/offsets.json` 與 `config/ai_config.example.json`。
 3. 雙擊 `Caregiver-AI-Pet.exe`。正常使用不必安裝 Python。
 4. 要使用 AI 時，於發佈資料夾的 PowerShell 執行：
 
-       Copy-Item 'config\AI配置.json.example.txt' 'config\AI配置.json'
+       Copy-Item 'config\ai_config.example.json' 'config\ai_config.json'
 
    編輯新檔填入自己的金鑰後重新啟動程式。金鑰只應保存在自己的電腦。
 5. 若 Windows 顯示 SmartScreen 或未知發行者警告，請先確認檔案來源與完整性，再自行判斷是否執行。
@@ -79,5 +79,5 @@ B. exe 版本
 
 - 找不到 `py`：重新安裝 Python 3.13 並啟用 Python Launcher，或改用 Python 安裝路徑中的 `python.exe`。
 - 缺少套件：在專案根目錄重新執行 `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`。
-- 桌寵可啟動但 AI 不可用：確認 `config/AI配置.json` 存在、`api_key` 有效，且電腦可連線到設定的 API。
+- 桌寵可啟動但 AI 不可用：確認 `config/ai_config.json` 存在、`api_key` 有效，且電腦可連線到設定的 API。
 - exe 缺少素材或設定：重新解壓完整發佈資料夾，確認 `assets` 已隨建置打包，且 exe 旁的 `config/` 資料夾存在。

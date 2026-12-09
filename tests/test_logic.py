@@ -195,7 +195,11 @@ class QScrollArea(QLabel):
             self._vbar = type(
                 "_ScrollBar",
                 (),
-                {"value": 0, "maximum": lambda self: 100, "setValue": lambda self, v: setattr(self, "value", v)},
+                {
+                    "value": 0,
+                    "maximum": lambda self: 100,
+                    "setValue": lambda self, v: setattr(self, "value", v),
+                },
             )()
         return self._vbar
 
@@ -783,7 +787,7 @@ def check(name, cond):
 
 
 # 清掉上次執行遺留的設定，保證"預設縮放=1.0"等斷言確定性
-_settings_path = os.path.join(_PROJECT_ROOT, "config", "設定.json")
+_settings_path = os.path.join(_PROJECT_ROOT, "config", "settings.json")
 if os.path.exists(_settings_path):
     os.remove(_settings_path)
 with open(_settings_path, "w", encoding="utf-8") as _settings_file:
@@ -806,8 +810,7 @@ check(
 )
 check(
     "啟動時忽略舊座標並回到右下角",
-    p.pos().x() == 1920 - p.width() - 100
-    and p.pos().y() == 1080 - p.height() - 100,
+    p.pos().x() == 1920 - p.width() - 100 and p.pos().y() == 1080 - p.height() - 100,
 )
 check("座標偏移已載入", "待機.gif" in p.offsets)
 check("輸入計數列只顯示數字", p._input_counter_strip.text() == "0")
@@ -849,8 +852,7 @@ check(
 p.reset_position_and_size()
 check(
     "重置大小後桌寵回到螢幕內右下角",
-    p.pos().x() == 1920 - p.width() - 100
-    and p.pos().y() == 1080 - p.height() - 100,
+    p.pos().x() == 1920 - p.width() - 100 and p.pos().y() == 1080 - p.height() - 100,
 )
 p.move(555, 666)
 
@@ -915,8 +917,7 @@ with tempfile.TemporaryDirectory() as temp_dir:
             "輸入計數插圖顯示在桌寵頭頂",
             p._input_reward_popup._pos
             == (
-                p.pos().x()
-                + (p.width() - p._input_reward_popup.width()) // 2,
+                p.pos().x() + (p.width() - p._input_reward_popup.width()) // 2,
                 p.pos().y() - p._input_reward_popup.height() - 8,
             ),
         )
@@ -935,8 +936,7 @@ with tempfile.TemporaryDirectory() as temp_dir:
             "桌寵移動時插圖跟隨頭頂位置",
             p._input_reward_popup._pos
             == (
-                p.pos().x()
-                + (p.width() - p._input_reward_popup.width()) // 2,
+                p.pos().x() + (p.width() - p._input_reward_popup.width()) // 2,
                 p.pos().y() - p._input_reward_popup.height() - 8,
             ),
         )
@@ -992,7 +992,7 @@ with tempfile.TemporaryDirectory() as temp_dir:
         p._config_dir = saved_config_dir
 
     with tempfile.TemporaryDirectory() as temp_dir:
-        error_log_path = os.path.join(temp_dir, "ERROR.TXT")
+        error_log_path = os.path.join(temp_dir, "error.txt")
         worker = pet.AIWorker(
             "https://api.example.test/v1",
             "dummy-test-key",
@@ -1090,7 +1090,10 @@ finally:
     ai_module.Runner.run = _original_runner_run
 
 _agent, _items, _max_turns = _captured_runs[0]
-check("請求使用 OpenAIChatCompletionsModel", isinstance(_agent.model, ai_module.OpenAIChatCompletionsModel))
+check(
+    "請求使用 OpenAIChatCompletionsModel",
+    isinstance(_agent.model, ai_module.OpenAIChatCompletionsModel),
+)
 check("system 訊息轉為 Agent instructions", _agent.instructions == "使用繁體中文回答")
 check(
     "user／assistant 角色保留",
@@ -1100,7 +1103,11 @@ check(
 check(
     "base64 圖片轉為 input_image",
     _items[2]["content"][0]
-    == {"type": "input_image", "image_url": "data:image/png;base64,aW1hZ2U=", "detail": "auto"},
+    == {
+        "type": "input_image",
+        "image_url": "data:image/png;base64,aW1hZ2U=",
+        "detail": "auto",
+    },
 )
 check(
     "PDF 轉為 input_file data URL",
@@ -1108,7 +1115,10 @@ check(
     and _items[2]["content"][1]["file_data"] == "data:application/pdf;base64,cGRm"
     and _items[2]["content"][1]["filename"].endswith(".pdf"),
 )
-check("文字轉為 input_text", _items[2]["content"][2] == {"type": "input_text", "text": "圖片裡有什麼？"})
+check(
+    "文字轉為 input_text",
+    _items[2]["content"][2] == {"type": "input_text", "text": "圖片裡有什麼？"},
+)
 check(
     "client 使用設定的 base_url 與逾時",
     str(_created_clients[0].base_url).rstrip("/")
@@ -1117,7 +1127,11 @@ check(
 )
 check("無工具時單輪請求", _max_turns == 1 and _agent.tools == [])
 check("預設工具列表為空", ai_module.ai_tools.get_tools() == [])
-check("有工具時掛載並允許多輪", len(_captured_runs[1][0].tools) == 1 and _captured_runs[1][2] == ai_module.MAX_TOOL_TURNS)
+check(
+    "有工具時掛載並允許多輪",
+    len(_captured_runs[1][0].tools) == 1
+    and _captured_runs[1][2] == ai_module.MAX_TOOL_TURNS,
+)
 # 測試用 pyqtSignal mock 為類別層級共用，只檢查第一筆回覆
 check("模型回覆解析成功", _reply[:1] == [("模型回覆", "")])
 
@@ -1130,38 +1144,61 @@ except ValueError as _e:
 check("Gemini 原生端點會要求改 base_url", _native_rejected)
 check(
     "OpenAI 相容端點通過檢查",
-    ai_module.validate_base_url("https://generativelanguage.googleapis.com/v1beta/openai/")
+    ai_module.validate_base_url(
+        "https://generativelanguage.googleapis.com/v1beta/openai/"
+    )
     == "https://generativelanguage.googleapis.com/v1beta/openai"
-    and ai_module.validate_base_url("http://localhost:11434/v1") == "http://localhost:11434/v1",
+    and ai_module.validate_base_url("http://localhost:11434/v1")
+    == "http://localhost:11434/v1",
 )
 
 # 錯誤路徑：回傳錯誤訊息並寫入已脫敏的 ERROR.TXT
 with tempfile.TemporaryDirectory() as temp_dir:
-    _err_log = os.path.join(temp_dir, "ERROR.TXT")
+    _err_log = os.path.join(temp_dir, "error.txt")
     ai_module.Runner.run = _failing_runner_run
     try:
         _err_worker = pet.AIWorker(
-            "https://api.example.test/v1", "dummy-key", "test-model",
-            [{"role": "user", "content": "hi"}], log_path=_err_log, stream=False,
+            "https://api.example.test/v1",
+            "dummy-key",
+            "test-model",
+            [{"role": "user", "content": "hi"}],
+            log_path=_err_log,
+            stream=False,
         )
         _err_reply = []
-        _err_worker.finished.connect(lambda text, error: _err_reply.append((text, error)))
+        _err_worker.finished.connect(
+            lambda text, error: _err_reply.append((text, error))
+        )
         _err_worker.run()
     finally:
         ai_module.Runner.run = _original_runner_run
     _err_text = open(_err_log, encoding="utf-8").read()
-    check("請求失敗時回傳錯誤訊息", _err_reply and _err_reply[0][0] == "" and _err_reply[0][1])
-    check("請求失敗時寫入脫敏日誌", "dummy-key" not in _err_text and "[REDACTED]" in _err_text)
+    check(
+        "請求失敗時回傳錯誤訊息",
+        _err_reply and _err_reply[0][0] == "" and _err_reply[0][1],
+    )
+    check(
+        "請求失敗時寫入脫敏日誌",
+        "dummy-key" not in _err_text and "[REDACTED]" in _err_text,
+    )
 
     _native_log = os.path.join(temp_dir, "NATIVE.TXT")
     _native_worker = pet.AIWorker(
-        "https://generativelanguage.googleapis.com/v1beta", "dummy-key", "m",
-        [{"role": "user", "content": "hi"}], log_path=_native_log,
+        "https://generativelanguage.googleapis.com/v1beta",
+        "dummy-key",
+        "m",
+        [{"role": "user", "content": "hi"}],
+        log_path=_native_log,
     )
     _native_reply = []
-    _native_worker.finished.connect(lambda text, error: _native_reply.append((text, error)))
+    _native_worker.finished.connect(
+        lambda text, error: _native_reply.append((text, error))
+    )
     _native_worker.run()
-    check("原生端點不送出請求並提示修改", _native_reply and "base_url" in _native_reply[0][1])
+    check(
+        "原生端點不送出請求並提示修改",
+        _native_reply and "base_url" in _native_reply[0][1],
+    )
 
 # [AI-NOTE][功能區塊] 串流回應測試：替換 Runner.run_streamed，驗證 delta 逐段發送、非文字事件略過與最終回覆
 from openai.types.responses import ResponseTextDeltaEvent as _DeltaEvent
@@ -1183,7 +1220,9 @@ class _FakeStreamResult:
         for chunk in self._chunks:
             yield _FakeStreamEvent(
                 "raw_response_event",
-                _DeltaEvent.model_construct(type="response.output_text.delta", delta=chunk),
+                _DeltaEvent.model_construct(
+                    type="response.output_text.delta", delta=chunk
+                ),
             )
         yield _FakeStreamEvent("raw_response_event", object())
         self.final_output = "".join(self._chunks)
@@ -1201,14 +1240,18 @@ _original_run_streamed = ai_module.Runner.run_streamed
 ai_module.Runner.run_streamed = _fake_run_streamed
 try:
     _stream_worker = pet.AIWorker(
-        "https://api.example.test/v1", "dummy-key", "test-model",
+        "https://api.example.test/v1",
+        "dummy-key",
+        "test-model",
         [{"role": "system", "content": "S"}, {"role": "user", "content": "hi"}],
         log_path=_unused_log,
     )
     _deltas = []
     _stream_done = []
     _stream_worker.delta.connect(lambda chunk: _deltas.append(chunk))
-    _stream_worker.finished.connect(lambda text, error: _stream_done.append((text, error)))
+    _stream_worker.finished.connect(
+        lambda text, error: _stream_done.append((text, error))
+    )
     _stream_worker.run()
 finally:
     ai_module.Runner.run_streamed = _original_run_streamed
@@ -1271,9 +1314,7 @@ p.switch_to_gif = lambda index: _shown_gifs.append(index)
 p.press_position = pet.QPoint(100, 100)
 p.double_click_index = 3
 p.is_dragging = False
-p.mouseReleaseEvent(
-    _MouseEvent(pet.Qt.MouseButton.LeftButton, pet.QPoint(100, 100))
-)
+p.mouseReleaseEvent(_MouseEvent(pet.Qt.MouseButton.LeftButton, pet.QPoint(100, 100)))
 check(
     "單擊等待雙擊判定後才播放表情",
     p.single_click_timer._started == 450 and not _shown_gifs,
@@ -1340,9 +1381,7 @@ with tempfile.TemporaryDirectory() as _attachment_dir:
     with open(_text_path, "w", encoding="utf-8") as _text_file:
         _text_file.write("第一段內容")
     check("聊天室接受 TXT 文件附件", _win.attach_file(_text_path))
-    _text_content = _win._build_attachment_content(
-        _win._pending_attachment, "請摘要"
-    )
+    _text_content = _win._build_attachment_content(_win._pending_attachment, "請摘要")
     check(
         "TXT 附件文字及檔名加入訊息",
         "notes.txt" in _text_content[0]["text"]
@@ -1416,8 +1455,7 @@ with tempfile.TemporaryDirectory() as _attachment_dir:
     _win.dropEvent(_drop_event)
     check(
         "聊天室接受文件拖放並附加",
-        _drop_event.accepted
-        and _win._pending_attachment["name"] == "notes.txt",
+        _drop_event.accepted and _win._pending_attachment["name"] == "notes.txt",
     )
 # 聊天室串流顯示：delta 累加到同一則訊息，完成後以完整回覆校正並寫入歷史
 _win._stream_label = None
@@ -1425,7 +1463,10 @@ _win._stream_text = ""
 _win._on_delta("你")
 _stream_bubble = _win._stream_label
 _win._on_delta("好")
-check("串流片段累加到同一則訊息", _stream_bubble is _win._stream_label and _stream_bubble.text() == "你好")
+check(
+    "串流片段累加到同一則訊息",
+    _stream_bubble is _win._stream_label and _stream_bubble.text() == "你好",
+)
 _win._on_reply("你好！", "")
 check(
     "串流完成後以完整回覆校正並寫入歷史",

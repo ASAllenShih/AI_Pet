@@ -58,6 +58,7 @@ from clipboard_hex import ClipboardHexWatcher
 from dialogs import show_topmost_message
 from constants import (
     AI_CONFIG_FILE,
+    AI_CONFIG_EXAMPLE_FILE,
     AI_CONFIG_TEMPLATE,
     CLICK_REACTION_OPTIONS,
     GENDER_ADDRESS,
@@ -196,8 +197,8 @@ class DesktopPet(QLabel):
         self._asset_path = os.path.join(self._resource_path, "assets")
         self._config_dir = os.path.join(self._data_dir, "config")
         os.makedirs(self._config_dir, exist_ok=True)
-        # [AI-NOTE][2.4 檢查] 日誌路徑分散：AI 請求錯誤寫入專案根目錄 ERROR.TXT，但程式末尾 _excepthook 寫入 src/錯誤日誌.txt，建議後續統一
-        self._error_log_path = os.path.join(self._data_dir, "ERROR.TXT")
+        # [AI-NOTE][2.4 檢查] 日誌路徑分散：AI 請求錯誤寫入專案根目錄 error.txt，但程式末尾 _excepthook 寫入 src/錯誤日誌.txt，建議後續統一
+        self._error_log_path = os.path.join(self._data_dir, "error.txt")
 
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -210,9 +211,9 @@ class DesktopPet(QLabel):
             os.path.join(self._asset_path, "gif", name) for name in GIF_NAMES
         ]
         self.current_gif_index = 0
-        self.config_file = os.path.join(self._config_dir, "座標配置.json")
+        self.config_file = os.path.join(self._config_dir, "offsets.json")
         self.offsets = self.load_offsets()
-        self.settings_file = os.path.join(self._config_dir, "設定.json")
+        self.settings_file = os.path.join(self._config_dir, "settings.json")
         self.clipboard_hex_enabled = False
         self.bubble_bg_color = "#ffffff"
         self.bubble_border_color = "#cccccc"
@@ -603,7 +604,7 @@ class DesktopPet(QLabel):
         if not os.path.exists(path):
             for base in (self._config_dir, os.path.join(self._resource_path, "config")):
                 # [AI-NOTE][2.4 檢查] 範本檔副檔名不一致：程式與文件皆尋找 config/AI配置.json.example，但目前實體檔名為 config/AI配置.json.example.txt，會導致此處略過而退回內建範本
-                example = os.path.join(base, AI_CONFIG_FILE + ".example")
+                example = os.path.join(base, AI_CONFIG_EXAMPLE_FILE)
                 if os.path.exists(example):
                     try:
                         with open(example, "r", encoding="utf-8") as f:
@@ -689,7 +690,7 @@ class DesktopPet(QLabel):
             show_topmost_message(
                 self,
                 "AI 未配置",
-                "請先編輯程式目錄下 config/AI配置.json，\n"
+                "請先編輯程式目錄下 config/ai_config.json，\n"
                 "填入 api_key 和 base_url（任意 OpenAI 相容介面）後重試。",
                 QMessageBox.Icon.Information,
             )
@@ -973,7 +974,7 @@ if __name__ == "__main__":
         try:
             # [AI-NOTE][2.4 檢查] 日誌路徑分散：此處以 __file__ 目錄定位會寫入 src/錯誤日誌.txt，與根目錄 ERROR.TXT 位置不一致
             log_path = os.path.join(
-                os.path.dirname(os.path.abspath(__file__)), "錯誤日誌.txt"
+                os.path.dirname(os.path.abspath(__file__)), "error_log.txt"
             )
             with open(log_path, "a", encoding="utf-8") as f:
                 f.write("\n[%s]\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
