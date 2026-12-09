@@ -19,7 +19,7 @@
     右鍵選單  = 聊天 / 定時提醒 / 設定（配色／雙擊動作／稱呼／開機自啟／輸入計數／剪貼簿轉譯／重置位置大小） / 退出
 
 AI 聊天：
-    在程式目錄 config/AI配置.json 中填入 AI api_key，
+    在程式目錄 config/ai_config.json 中填入 AI api_key，
     右鍵選單點"和照顧員聊天"即可開聊；收到回覆時桌寵右上方會彈出短氣泡，
     點氣泡可開啟完整聊天視窗。
 
@@ -40,8 +40,6 @@ import os
 import random
 import sys
 
-# [AI-NOTE][2.4 檢查] 未使用匯入：threading 為參考版絕區零前景守護殘留匯入，目前本檔案未使用，後續整理時可移除
-import threading
 import time
 import traceback
 
@@ -197,7 +195,6 @@ class DesktopPet(QLabel):
         self._asset_path = os.path.join(self._resource_path, "assets")
         self._config_dir = os.path.join(self._data_dir, "config")
         os.makedirs(self._config_dir, exist_ok=True)
-        # [AI-NOTE][2.4 檢查] 日誌路徑分散：AI 請求錯誤寫入專案根目錄 error.txt，但程式末尾 _excepthook 寫入 src/錯誤日誌.txt，建議後續統一
         self._error_log_path = os.path.join(self._data_dir, "error.txt")
 
         self.setWindowFlags(
@@ -377,7 +374,7 @@ class DesktopPet(QLabel):
         self._refresh_input_counter_strip()
         self._position_input_illustration_popup()
 
-    # [AI-NOTE][功能區塊] 座標偏移與個人設定持久化：讀寫 config/座標配置.json 與 config/設定.json（位置、縮放、雙擊動作、剪貼簿轉譯與主題配色）
+    # [AI-NOTE][功能區塊] 座標偏移與個人設定持久化：讀寫 config/offsets.json 與 config/settings.json（位置、縮放、雙擊動作、剪貼簿轉譯與主題配色）
     def load_offsets(self):
         """載入座標配置（每個 GIF 的繪製偏移）"""
         if os.path.exists(self.config_file):
@@ -573,9 +570,9 @@ class DesktopPet(QLabel):
         self._refresh_input_illustration_popup()
         event.accept()
 
-    # [AI-NOTE][功能區塊] AI 設定載入與多層備援：依序讀取 config/AI配置.json、開發模式上層目錄 ../AI配置.json、範本檔與內建範本
+    # [AI-NOTE][功能區塊] AI 設定載入與多層備援：依序讀取 config/ai_config.json、開發模式上層目錄 ../ai_config.json、範本檔與內建範本
     def load_ai_config(self):
-        """載入 AI 配置，缺失時優先用 AI配置.json.example 生成，否則用內建模板"""
+        """載入 AI 配置，缺失時優先用 ai_config.example.json 生成，否則用內建模板"""
         path = os.path.join(self._config_dir, AI_CONFIG_FILE)
         cfg = dict(AI_CONFIG_TEMPLATE)
         if os.path.exists(path):
@@ -603,7 +600,6 @@ class DesktopPet(QLabel):
 
         if not os.path.exists(path):
             for base in (self._config_dir, os.path.join(self._resource_path, "config")):
-                # [AI-NOTE][2.4 檢查] 範本檔副檔名不一致：程式與文件皆尋找 config/AI配置.json.example，但目前實體檔名為 config/AI配置.json.example.txt，會導致此處略過而退回內建範本
                 example = os.path.join(base, AI_CONFIG_EXAMPLE_FILE)
                 if os.path.exists(example):
                     try:
@@ -621,7 +617,7 @@ class DesktopPet(QLabel):
             return cfg
         return cfg
 
-    # [AI-NOTE][功能區塊] 使用者性別與稱謂管理：讀寫 config/使用者.json、動態拼接系統提示詞稱謂，並於首次顯示時彈窗詢問
+    # [AI-NOTE][功能區塊] 使用者性別與稱謂管理：讀寫 config/user.json、動態拼接系統提示詞稱謂，並於首次顯示時彈窗詢問
     def _load_gender(self):
         """讀取使用者性別，未設定返回 None"""
         try:
@@ -972,10 +968,12 @@ if __name__ == "__main__":
         if tp is KeyboardInterrupt:
             return
         try:
-            # [AI-NOTE][2.4 檢查] 日誌路徑分散：此處以 __file__ 目錄定位會寫入 src/錯誤日誌.txt，與根目錄 ERROR.TXT 位置不一致
-            log_path = os.path.join(
-                os.path.dirname(os.path.abspath(__file__)), "error_log.txt"
+            data_dir = (
+                os.path.dirname(sys.executable)
+                if getattr(sys, "frozen", False)
+                else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
             )
+            log_path = os.path.join(data_dir, "error_log.txt")
             with open(log_path, "a", encoding="utf-8") as f:
                 f.write("\n[%s]\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
                 traceback.print_exception(tp, val, tb, file=f)

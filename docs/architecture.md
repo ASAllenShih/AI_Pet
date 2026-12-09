@@ -66,7 +66,7 @@ PyInstaller 凍結模式：
 - `config/user.json`：稱謂性別設定。
 - `config/alarms.json`：尚未完成的提醒。
 - `config/ai_config.json`：使用者自己的 AI API 設定，可能含秘密金鑰，不可分享或提交。
-- `config/ai_config.json.example.txt`：隨專案提供的範本，`api_key` 預設空白。要用 AI 時，使用者需手動複製成 `config/ai_config.json` 並填入自己的金鑰；不需要 AI 時不用建立或填寫金鑰。範本中的 `.txt` 是目前實際副檔名。
+- `config/ai_config.example.json`：隨專案提供的範本，`api_key` 預設空白。要用 AI 時，使用者需手動複製成 `config/ai_config.json` 並填入自己的金鑰；不需要 AI 時不用建立或填寫金鑰。
 
 六、啟動故障排除
 
@@ -80,4 +80,4 @@ PyInstaller 凍結模式：
     py -3.13 -m venv .venv
     .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-若第一行匯入失敗，請確認依賴已安裝到該虛擬環境。若程式開始執行但仍退出，檢查控制台錯誤與 `src/error_log.txt`；AI 請求相關錯誤另可能記錄在根目錄的 `error.txt`。分享日誌前先檢查本機路徑及其他個人資訊。
+若第一行匯入失敗，請確認依賴已安裝到該虛擬環境。若程式開始執行但仍退出，檢查控制台錯誤與 `error_log.txt`；AI 請求相關錯誤另可能記錄在根目錄的 `error.txt`。分享日誌前先檢查本機路徑及其他個人資訊。

@@ -6,6 +6,7 @@ import datetime
 import mimetypes
 import os
 import re
+import sys
 import traceback
 import urllib.parse
 
@@ -75,10 +76,12 @@ class AIWorker(QThread):
         # [AI-NOTE][功能區塊] 工具擴充點：未指定時由 ai_tools.get_tools() 提供（目前為空列表）
         self._tools = list(ai_tools.get_tools() if tools is None else tools)
         self._stream = bool(stream)
-        # [AI-NOTE][2.4 檢查] 日誌路徑備援：未傳入 log_path 時預設寫入 src/ERROR.TXT；由 DesktopPet 建立時會覆寫為專案根目錄 ERROR.TXT
-        self._log_path = log_path or os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "error.txt"
+        default_dir = (
+            os.path.dirname(sys.executable)
+            if getattr(sys, "frozen", False)
+            else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         )
+        self._log_path = log_path or os.path.join(default_dir, "error.txt")
 
     def run(self):
         try:
@@ -188,7 +191,7 @@ class AIWorker(QThread):
 
         return "\n".join(system_parts), items
 
-    # [AI-NOTE][功能區塊] 錯誤診斷與個資脫敏記錄：追加請求錯誤詳情至 ERROR.TXT，並遮蔽 API 金鑰與 URL 查詢字串
+    # [AI-NOTE][功能區塊] 錯誤診斷與個資脫敏記錄：追加請求錯誤詳情至 error.txt，並遮蔽 API 金鑰與 URL 查詢字串
     def _write_error_log(self, error):
         """追加 AI 請求錯誤診斷，不記錄對話內容或 API 金鑰"""
         parsed_url = urllib.parse.urlsplit(self._base_url)

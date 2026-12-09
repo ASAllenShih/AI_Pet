@@ -69,7 +69,7 @@ class AlarmPopup(QWidget):
         layout.addWidget(ok_btn)
 
 
-# [AI-NOTE][功能區塊] 鬧鐘／倒計時管理器（AlarmManager）：負責 config/鬧鐘配置.json 讀寫與每秒背景排程檢查
+# [AI-NOTE][功能區塊] 鬧鐘／倒計時管理器（AlarmManager）：負責 config/alarms.json 讀寫與每秒背景排程檢查
 class AlarmManager(QObject):
     """鬧鐘/倒計時管理器：每秒檢查一次，到點彈窗提醒並播放提示音"""
 

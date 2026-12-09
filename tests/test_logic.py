@@ -966,7 +966,7 @@ _monitor._on_mouse_click(123, 456, "left-button", False)
 _monitor._on_mouse_click(123, 456, "left-button", True)
 check("輸入監聽只計算按下事件", _signal.count == 2)
 
-# [AI-NOTE][功能區塊] 上層目錄 API 設定備援與 ERROR.TXT 脫敏日誌測試：驗證原始碼上層讀取與金鑰遮蔽
+# [AI-NOTE][功能區塊] 上層目錄 API 設定備援與 error.txt 脫敏日誌測試：驗證原始碼上層讀取與金鑰遮蔽
 with tempfile.TemporaryDirectory() as temp_dir:
     parent_config_path = os.path.join(temp_dir, pet.AI_CONFIG_FILE)
     nested_source_dir = os.path.join(temp_dir, "-")
@@ -1152,7 +1152,7 @@ check(
     == "http://localhost:11434/v1",
 )
 
-# 錯誤路徑：回傳錯誤訊息並寫入已脫敏的 ERROR.TXT
+# 錯誤路徑：回傳錯誤訊息並寫入已脫敏的 error.txt
 with tempfile.TemporaryDirectory() as temp_dir:
     _err_log = os.path.join(temp_dir, "error.txt")
     ai_module.Runner.run = _failing_runner_run
