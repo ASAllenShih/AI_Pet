@@ -126,8 +126,8 @@ class InputMonitor:
 # 格式: (x, y, w, h, 圓角半徑)，座標對應 400x400 原圖
 # （若你偏好「整隻角色背後」都有底色，把兩組都改成 (70, 30, 260, 345, 24) 即可）
 GIF_BG_BADGES = {
-    2: (287, 59, 42, 72, 12),  # 思考.gif 的黑色「?」後方
-    4: (261, 45, 66, 84, 14),  # 驚訝.gif 的紅色「!!」後方
+    2: (265, 57, 68, 24, 12),  # 思考.gif 的橫排「....」後方
+    4: (274, 60, 42, 78, 12),  # 驚訝.gif 的「!」後方
 }
 
 
@@ -281,7 +281,8 @@ class DesktopPet(QLabel):
         # 人物腳底約在畫布 82% 處，放在 85% 剛好緊貼腳下
         strip_y = pet_pos.y() + int(self.height() * 0.85)
         self._input_counter_strip.move(strip_x, strip_y)
-        self._input_counter_strip.show()
+        if not (hasattr(self._input_counter_strip, "isVisible") and self._input_counter_strip.isVisible()):
+            self._input_counter_strip.show()
 
     # [AI-NOTE][功能區塊] 輸入計數與 50 次插圖獎勵流程：累計次數、刷新計數膠囊、達門檻切端茶 GIF 並在桌寵頭頂顯示插圖 5 秒
     def record_input_event(self):
@@ -650,7 +651,7 @@ class DesktopPet(QLabel):
 
     def _ask_gender(self):
         """選擇/修改性別，決定照顧員對你的稱謂"""
-        box = QMessageBox(self)
+        box = QMessageBox(None)
         box.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
         box.setWindowModality(Qt.WindowModality.ApplicationModal)
         box.setWindowTitle("你好呀，主人" if not self.gender else "更換稱呼")
@@ -661,6 +662,25 @@ class DesktopPet(QLabel):
         )
         male = box.addButton("我是男生", QMessageBox.ButtonRole.AcceptRole)
         female = box.addButton("我是女生", QMessageBox.ButtonRole.AcceptRole)
+        if hasattr(box, "adjustSize"):
+            box.adjustSize()
+        screen_left, screen_top, screen_right, screen_bottom = (
+            self._get_current_screen_bounds()
+        )
+        screen_width = max(1, screen_right - screen_left + 1)
+        screen_height = max(1, screen_bottom - screen_top + 1)
+        box_rect = box.rect()
+        x = screen_left + max(0, (screen_width - box_rect.width()) // 2)
+        y = screen_top + max(0, (screen_height - box_rect.height()) // 2)
+        box.move(x, y)
+
+        def _bring_to_front():
+            if hasattr(box, "raise_"):
+                box.raise_()
+            if hasattr(box, "activateWindow"):
+                box.activateWindow()
+
+        QTimer.singleShot(0, _bring_to_front)
         box.exec()
         if box.clickedButton() is male:
             self.set_gender("男")
@@ -670,8 +690,9 @@ class DesktopPet(QLabel):
     def showEvent(self, event):
         """首次使用彈窗確認性別"""
         super().showEvent(event)
-        if self.gender is None:
-            QTimer.singleShot(0, self._ask_gender)
+        if self.gender is None and not getattr(self, "_gender_prompt_scheduled", False):
+            self._gender_prompt_scheduled = True
+            QTimer.singleShot(150, self._ask_gender)
 
     # [AI-NOTE][功能區塊] 子視窗單例開啟、主題配色同步與多螢幕短氣泡：管理聊天／提醒／設定視窗、AI 思考表情、主題配色同步與多螢幕氣泡定位
     def open_chat(self):
