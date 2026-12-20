@@ -26,15 +26,25 @@
 
 三、Windows 建置 exe
 
-建議使用 Python 3.13 64 位元。於專案根目錄建立環境、安裝依賴及 PyInstaller：
+建議使用 Python 3.13 64 位元。先移除舊版或不同 Python 版本建立的 `.venv313` 建置環境（若重建環境時需要），避免 PyInstaller 誤用 Python 3.15 等不受支援的執行環境。於專案根目錄建立獨立環境、安裝依賴及 PyInstaller：
 
-    py -3.13 -m venv .venv
-    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-    .\.venv\Scripts\python.exe -m pip install pyinstaller
+    py -3.13 -m venv .venv313
+    .\.venv313\Scripts\python.exe -m pip install --upgrade pip
+    .\.venv313\Scripts\python.exe -m pip install -r requirements.txt
+    .\.venv313\Scripts\python.exe -m pip install pyinstaller
 
-建置單檔、無主控台視窗版本：
+確認環境確實是 Python 3.13：
 
-       .\.venv\Scripts\pyinstaller.exe --clean --noconfirm --onefile --windowed --name "Caregiver-AI-Pet" --add-data "assets;assets" --distpath . --workpath build src/pet.py
+    .\.venv313\Scripts\python.exe --version
+
+建置前可刪除舊的 exe、spec、工作目錄及發佈目錄，避免使用舊產物：
+
+    Remove-Item .\Caregiver-AI-Pet.exe, .\Caregiver-AI-Pet.spec -ErrorAction SilentlyContinue
+    Remove-Item build, dist -Recurse -Force -ErrorAction SilentlyContinue
+
+建置單檔、無主控台視窗版本。`openai-agents`、`openai` 與 `httpx` 的資料檔會由下列參數收集；若省略，程式可能在啟動時因找不到套件內的 Markdown prompt 等資源而立即退出：
+
+    .\.venv313\Scripts\pyinstaller.exe --clean --noconfirm --onefile --windowed --name "Caregiver-AI-Pet" --collect-all agents --collect-all openai --collect-all httpx --add-data "assets;assets" --distpath . --workpath build src/pet.py
 
 exe 會輸出在專案根目錄。建立發佈資料夾時，至少放入：
 - `Caregiver-AI-Pet.exe`
@@ -51,12 +61,12 @@ A. 原始碼版本
 2. 安裝 Python 3.13 64 位元並啟用 Python Launcher（`py`）。
 3. 在專案根目錄開啟 PowerShell，建立虛擬環境並安裝依賴：
 
-       py -3.13 -m venv .venv
-       .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+       py -3.13 -m venv .venv313
+       .\.venv313\Scripts\python.exe -m pip install -r requirements.txt
 
 4. 啟動程式：
 
-       .\.venv\Scripts\python.exe src\pet.py
+       .\.venv313\Scripts\python.exe src\pet.py
 
 5. 初次使用可設定稱呼；不使用 AI 聊天時不需要 API 金鑰。
 6. 要使用 AI 時，執行以下命令建立個人設定，再自行編輯 JSON 的 `api_key`：
@@ -77,7 +87,9 @@ B. exe 版本
 
 五、常見問題
 
-- 找不到 `py`：重新安裝 Python 3.13 並啟用 Python Launcher，或改用 Python 安裝路徑中的 `python.exe`。
-- 缺少套件：在專案根目錄重新執行 `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`。
-- 桌寵可啟動但 AI 不可用：確認 `config/ai_config.json` 存在、`api_key` 有效，且電腦可連線到設定的 API。
+- 找不到 `py`：重新安裝 Python 3.13 並啟用 Python Launcher，或改用安裝路徑中的 `python.exe`。
+- 缺少套件：在專案根目錄重新執行 `.\.venv313\Scripts\python.exe -m pip install -r requirements.txt`；若環境損毀，可刪除 `.venv313` 後重新建立。
+- 建置環境顯示 Python 3.15 或更高版本：不要沿用舊 `.venv`；依第三節使用 `py -3.13` 建立 `.venv313`。
+- exe 立即退出，控制台除錯版本顯示 `FileNotFoundError` 且路徑包含 `agents\sandbox\memory\prompts\*.md`：原始打包命令未收集 `openai-agents` 資料檔。請使用第三節的 `--collect-all agents --collect-all openai --collect-all httpx` 重新建置。
 - exe 缺少素材或設定：重新解壓完整發佈資料夾，確認 `assets` 已隨建置打包，且 exe 旁的 `config/` 資料夾存在。
+- 桌寵可啟動但 AI 不可用：確認 `config/ai_config.json` 存在、`api_key` 有效、`base_url` 使用相容端點（Gemini 請使用 `https://generativelanguage.googleapis.com/v1beta/openai`），且電腦可連線到設定的 API。
